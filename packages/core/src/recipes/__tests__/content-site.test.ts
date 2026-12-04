@@ -36,14 +36,41 @@ describe('content site recipes', () => {
         const content = await recipes.content.generate({ options: {}, capabilities: [], contributions: [] });
         expect(content.files.find(({ path }) => path === 'src/content/definitions.ts')?.content).toContain('image()');
         expect(content.files.find(({ path }) => path === 'src/lib/content/entries.ts')?.content).toContain("assertImplements<Entry['data'], HasTitle & HasSlug & HasSummary & HasImage>()");
+        expect(content.files.find(({ path }) => path === 'src/pages/entries/index.astro')?.content)
+            .toContain('.map(toItem).sort((left, right) => left.href < right.href');
     });
 
     it('omits optional image/summary fields and navigation rather than inventing capabilities', async () => {
         const recipes = createContentSiteRecipes({ ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'body'], bindings: ['list', 'detail'] }] });
         const content = await recipes.content.generate({ options: {}, capabilities: [], contributions: [] });
+        const list = String(content.files.find(({ path }) => path === 'src/pages/entries/index.astro')?.content);
         expect(content.files.some(({ path }) => path.endsWith('.svg'))).toBe(false);
         expect(content.files.find(({ path }) => path === 'src/lib/content/entries.ts')?.content).not.toContain('data.summary');
+        expect(list).toContain('.map(toItem).sort((left, right) => left.href');
+        expect(list).not.toContain('compareContentOrder');
         expect(recipes.content.outputContributions.some(({ id }) => id.endsWith('.navigation'))).toBe(false);
+    });
+
+    it('generates optional ordered entries, locale-aware list comparison and the required runtime floor', async () => {
+        const orderedComposition = {
+            ...composition,
+            contentTypes: [{ ...type, traits: ['title', 'slug', 'body', 'order'] }],
+        };
+        const { content } = createContentSiteRecipes(orderedComposition);
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const definitions = String(output.files.find(({ path }) => path === 'src/content/definitions.ts')?.content);
+        const adapter = String(output.files.find(({ path }) => path === 'src/lib/content/entries.ts')?.content);
+        const list = String(output.files.find(({ path }) => path === 'src/pages/entries/index.astro')?.content);
+        const manifest = JSON.parse(String(output.files.find(({ path }) => path === 'package.json')?.content));
+
+        expect(definitions).toContain('optionalOrderTraitSchema');
+        expect(adapter).toContain('HasOptionalOrder');
+        expect(list).toContain("import { compareContentOrder } from '@easy-web/core/contracts'");
+        expect(list).toContain('compareContentOrder(');
+        expect(list).toContain('"en"');
+        expect(list).not.toContain('.map(toItem).sort((left, right) => left.href');
+        expect(manifest.dependencies['@easy-web/core']).toBe('^1.10.0');
+        expect(content.compatibleRuntimeRange).toBe('^1.10.0');
     });
 
     it('uses bracket access for kebab-case collection IDs and nested route imports', async () => {
@@ -71,8 +98,58 @@ describe('content site recipes', () => {
         expect(() => createContentSiteRecipes({ ...composition, contentTypes: [type, { ...type, id: 'other', primary: false, routes: { en: '/entries/example/' } }] })).toThrow('overlap');
     });
 
-    it('rejects multiple locales and empty content selections', () => {
+    it('rejects unsupported locale sets and empty content selections', () => {
         expect(generatedContentCompositionSchema.safeParse({ contentLocales: ['en'], contentTypes: [] }).success).toBe(false);
-        expect(generatedContentCompositionSchema.safeParse({ contentLocales: ['en', 'de'], contentTypes: [] }).success).toBe(false);
+        expect(generatedContentCompositionSchema.safeParse({
+            contentLocales: ['de', 'fr'], contentTypes: [{ ...type, labels: { de: 'Einträge', fr: 'Entrées' }, routes: { de: '/beitraege/', fr: '/entrees/' } }],
+        }).success).toBe(false);
+    });
+
+    it('generates localized collections, routes and translation-aware links for the DE/EN pair', async () => {
+        const bilingual = {
+            contentLocales: ['de', 'en'],
+            contentTypes: [{
+                ...type,
+                labels: { de: 'Beiträge', en: 'Entries' },
+                routes: { de: '/beitraege/', en: '/entries/' },
+                traits: ['title', 'slug', 'summary', 'body'],
+            }],
+        };
+        const recipes = createContentSiteRecipes(bilingual);
+        const content = await recipes.content.generate({ options: {}, capabilities: [], contributions: [] });
+        const paths = content.files.map(({ path }) => path);
+        expect(paths).toEqual(expect.arrayContaining([
+            'src/content/entries/de/example.md', 'src/content/entries/en/example.md',
+            'src/pages/beitraege/index.astro', 'src/pages/beitraege/[slug].astro',
+            'src/pages/entries/index.astro', 'src/pages/entries/[slug].astro',
+        ]));
+        const german = content.files.find(({ path }) => path === 'src/content/entries/de/example.md')!.content;
+        const english = content.files.find(({ path }) => path === 'src/content/entries/en/example.md')!.content;
+        expect(german).toContain('"locale": "de"');
+        expect(german).toContain('"translationKey": "example"');
+        expect(german).toContain('Beiträge - Beispiel');
+        expect(english).toContain('Entries - Example');
+        const definitions = content.files.find(({ path }) => path === 'src/content/definitions.ts')!.content;
+        expect(definitions).toContain('locale: z.enum(["de","en"])');
+        expect(definitions).toContain('translationKey: z.string().min(1)');
+        const detail = content.files.find(({ path }) => path === 'src/pages/beitraege/[slug].astro')!.content;
+        expect(detail).toContain('candidate.data.translationKey === entry.data.translationKey');
+        expect(detail).toContain('routeBases[candidate.data.locale] + \'/\' + candidate.data.slug + \'/\'');
+        expect(detail).toContain('locale={"de"}');
+        const list = content.files.find(({ path }) => path === 'src/pages/entries/index.astro')!.content;
+        expect(list).toContain('data.locale === "en"');
+        expect(list).toContain('locale={"en"}');
+        expect(list.indexOf('.sort((left, right) => left.data.slug')).toBeLessThan(list.indexOf('.map((entry) => toItem(entry, "en", sitePrefix))'));
+        expect(recipes.content.compatibleRuntimeRange).toBe('^1.10.0');
+        expect(recipes.shell.outputContributions).toContainEqual(expect.objectContaining({ target: '/en/' }));
+        expect(recipes.content.outputContributions).toContainEqual(expect.objectContaining({ target: '/beitraege/[slug]' }));
+    });
+
+    it('preserves the single-locale runtime minimum', async () => {
+        const { content } = createContentSiteRecipes(composition);
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const manifest = JSON.parse(String(output.files.find(({ path }) => path === 'package.json')?.content));
+        expect(manifest.dependencies['@easy-web/core']).toBe('^1.6.0');
+        expect(content.compatibleRuntimeRange).toBe('^1.6.0');
     });
 });
