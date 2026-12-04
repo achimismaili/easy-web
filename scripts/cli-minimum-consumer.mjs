@@ -66,7 +66,7 @@ async function generator(root) {
   }
   const tool = join(root, 'generator');
   await mkdir(tool);
-  // Overrides are confined to the creation tool, never the generated runtime consumers.
+  // Packed workspace packages must resolve their first-party dependencies to these same archives.
   await writeJson(join(tool, 'package.json'), {
     private: true, type: 'module', dependencies, pnpm: { overrides: dependencies },
   });
@@ -232,6 +232,29 @@ async function consumeMediaRecipe(root, tool) {
   process.stdout.write('standalone-media: packed recipe -> registry core/CMS 1.6.0; typecheck/build and media preview passed\n');
 }
 
+async function installPackedFeatureConsumer(target, manifest, archives, versions) {
+  const dependencies = {};
+  for (const name of ['@easy-web/core', '@easy-web/cms-adapters']) {
+    dependencies[name] = `file:${join(archives, `${name.replace('@', '').replace('/', '-')}-${versions[name]}.tgz`).replaceAll('\\', '/')}`;
+  }
+  await writeJson(join(target, 'package.json'), {
+    ...manifest,
+    private: true,
+    type: 'module',
+    dependencies: { ...manifest.dependencies, ...dependencies },
+    pnpm: { overrides: dependencies },
+  });
+  await install(target);
+  const core = await installedPackage(target, '@easy-web/core', versions['@easy-web/core']);
+  const cms = await installedPackage(target, '@easy-web/cms-adapters', versions['@easy-web/cms-adapters']);
+  const cmsCore = await run(await realpath(cms), process.execPath,
+    ['--input-type=module', '-e', "console.log(import.meta.resolve('@easy-web/core/contracts'))"]);
+  assert.equal(await realpath(fileURLToPath(cmsCore.trim())),
+    await realpath(join(core, 'dist', 'contracts', 'index.js')),
+    'CMS must resolve the same packed core as the generated site');
+  return core;
+}
+
 async function consumeOrderedContent(root, cli, archives, versions) {
   const config = {
     target: join(root, 'ordered-content'),
@@ -256,11 +279,6 @@ async function consumeOrderedContent(root, cli, archives, versions) {
   const manifest = await readJson(manifestPath);
   assert.equal(manifest.dependencies['@easy-web/core'], '^1.10.0');
   assert.equal(manifest.dependencies['@easy-web/cms-adapters'], '^1.10.0');
-  const archiveFor = (name) => `file:${join(archives, `${name.replace('@', '').replace('/', '-')}-${versions[name]}.tgz`).replaceAll('\\', '/')}`;
-  manifest.dependencies['@easy-web/core'] = archiveFor('@easy-web/core');
-  manifest.dependencies['@easy-web/cms-adapters'] = archiveFor('@easy-web/cms-adapters');
-  await writeJson(manifestPath, { ...manifest, private: true, type: 'module' });
-
   const documents = [
     { name: 'missing', slug: 'missing' },
     { name: 'positive', slug: 'positive', order: 10 },
@@ -282,9 +300,7 @@ async function consumeOrderedContent(root, cli, archives, versions) {
     await writeFile(join(target, 'src', 'content', 'bikes', `${document.name}.md`), frontmatter);
   }
 
-  await install(target);
-  await installedPackage(target, '@easy-web/core', versions['@easy-web/core']);
-  await installedPackage(target, '@easy-web/cms-adapters', versions['@easy-web/cms-adapters']);
+  await installPackedFeatureConsumer(target, manifest, archives, versions);
   const check = await run(target, process.execPath, [pnpm, 'typecheck']);
   assert(check.includes('0 errors'), check);
   await run(target, process.execPath, [pnpm, 'build']);
@@ -338,11 +354,6 @@ async function consumeBilingualOrderedContent(root, cli, archives, versions) {
   const manifest = await readJson(manifestPath);
   assert.equal(manifest.dependencies['@easy-web/core'], '^1.10.0');
   assert.equal(manifest.dependencies['@easy-web/cms-adapters'], '^1.10.0');
-  const archiveFor = (name) => `file:${join(archives, `${name.replace('@', '').replace('/', '-')}-${versions[name]}.tgz`).replaceAll('\\', '/')}`;
-  manifest.dependencies['@easy-web/core'] = archiveFor('@easy-web/core');
-  manifest.dependencies['@easy-web/cms-adapters'] = archiveFor('@easy-web/cms-adapters');
-  await writeJson(manifestPath, { ...manifest, private: true, type: 'module' });
-
   const entries = [
     { key: 'negative', de: ['d-neg', -5], en: ['e-neg', 5] },
     { key: 'tie-a', de: ['d-a', 0], en: ['e-a', 0] },
@@ -358,9 +369,7 @@ async function consumeBilingualOrderedContent(root, cli, archives, versions) {
         `---\n${JSON.stringify(data, null, 2)}\n---\n\nSynthetic ${locale} content.\n`);
     }
   }
-  await install(target);
-  const core = await installedPackage(target, '@easy-web/core', versions['@easy-web/core']);
-  await installedPackage(target, '@easy-web/cms-adapters', versions['@easy-web/cms-adapters']);
+  const core = await installPackedFeatureConsumer(target, manifest, archives, versions);
   assert((await readFile(join(core, 'dist', 'contracts', 'index.js'), 'utf8')).includes('./ordering.js'));
   assert((await readFile(join(core, 'dist', 'contracts', 'traits.js'), 'utf8')).includes('optionalOrderTraitSchema'));
   const check = await run(target, process.execPath, [pnpm, 'typecheck']);
