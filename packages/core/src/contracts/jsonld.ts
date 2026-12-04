@@ -98,7 +98,10 @@ const offerSchema = z.object({
 }).strict();
 const reviewSchema = z.object({
   '@type': z.literal('Review'),
-  author: z.object({ '@type': z.enum(['Person', 'Organization']), name: nonBlank }).strict(),
+  author: z.object({
+    '@type': z.enum(['Person', 'Organization']),
+    name: nonBlank.refine((value) => value.length < 100, 'Review author name must be shorter than 100 characters'),
+  }).strict(),
   reviewRating: ratingSchema,
   reviewBody: nonBlank.optional(),
 }).strict();

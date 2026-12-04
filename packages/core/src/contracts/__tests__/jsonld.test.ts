@@ -174,6 +174,16 @@ describe('jsonLd.product', () => {
     expect(out).not.toHaveProperty('aggregateRating');
   });
 
+  it('accepts a review author name shorter than 100 characters', () => {
+    const review = {
+      '@type': 'Review' as const,
+      author: { '@type': 'Person' as const, name: 'A'.repeat(99) },
+      reviewRating: { '@type': 'Rating' as const, ratingValue: 4 },
+    };
+    expect(jsonLd.product(product, ctx, { type: 'Product', profile: 'google-product-snippet', review }).review)
+      .toEqual(review);
+  });
+
   it.each(['ratingCount', 'reviewCount'] as const)('accepts aggregate ratings alone with %s', (count) => {
     const aggregateRating = { '@type': 'AggregateRating' as const, ratingValue: 4.5, [count]: 12 };
     const out = jsonLd.product(product, ctx, {
@@ -203,6 +213,7 @@ describe('jsonLd.product', () => {
     { offers: { '@type': 'Offer', price: 10, priceCurrency: 'ZZZ' } },
     { review: { '@type': 'Review', reviewRating: { '@type': 'Rating', ratingValue: 4 } } },
     { review: { '@type': 'Review', author: { '@type': 'Person', name: ' ' }, reviewRating: { '@type': 'Rating', ratingValue: 4 } } },
+    { review: { '@type': 'Review', author: { '@type': 'Person', name: 'A'.repeat(100) }, reviewRating: { '@type': 'Rating', ratingValue: 4 } } },
     { aggregateRating: { '@type': 'AggregateRating', ratingValue: 4 } },
     { aggregateRating: { '@type': 'AggregateRating', ratingValue: 6, reviewCount: 1 } },
     { aggregateRating: { '@type': 'AggregateRating', ratingValue: 4, reviewCount: 0 } },

@@ -390,7 +390,7 @@ least one of the following options. Data uses the JSON-LD shapes below:
 | Option | Supported shape |
 | :--- | :--- |
 | `offers` | One `{ '@type': 'Offer', price: number, priceCurrency?: string }`; price must be finite and nonnegative; optional currency must pass the shared ISO 4217 validator |
-| `review` | One `{ '@type': 'Review', author: { '@type': 'Person' \| 'Organization', name: string }, reviewRating: { '@type': 'Rating', ratingValue: number, bestRating?: number, worstRating?: number }, reviewBody?: string }`; author name and supplied body must not be blank |
+| `review` | One `{ '@type': 'Review', author: { '@type': 'Person' \| 'Organization', name: string }, reviewRating: { '@type': 'Rating', ratingValue: number, bestRating?: number, worstRating?: number }, reviewBody?: string }`; author name must be nonblank and shorter than 100 characters, and supplied body must not be blank |
 | `aggregateRating` | One `{ '@type': 'AggregateRating', ratingValue: number, ratingCount?: number, reviewCount?: number, bestRating?: number, worstRating?: number }`; at least one positive integer count is required |
 
 Ratings must be finite and within their scale (Google's defaults are 1–5); a
