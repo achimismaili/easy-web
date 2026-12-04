@@ -1,5 +1,15 @@
 # @itci/easy-web-auth
 
+## 1.10.0
+
+### Patch Changes
+
+- c32344a: Add optional CMS-controlled numeric ordering to generated content compositions and lists.
+  Admit the CLI 0.3 release in first-party recipe compatibility metadata.
+- Updated dependencies [e5cf816]
+- Updated dependencies [c32344a]
+  - @easy-web/core@1.10.0
+
 ## 1.9.1
 
 ### Patch Changes

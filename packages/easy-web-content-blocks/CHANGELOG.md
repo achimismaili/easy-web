@@ -1,5 +1,13 @@
 # @itci/easy-web-content-blocks
 
+## 1.10.0
+
+### Patch Changes
+
+- Updated dependencies [e5cf816]
+- Updated dependencies [c32344a]
+  - @easy-web/core@1.10.0
+
 ## 1.9.1
 
 ### Patch Changes
