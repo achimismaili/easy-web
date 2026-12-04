@@ -1,3 +1,5 @@
+import { z } from 'astro/zod';
+import { currencyCodeSchema } from '../i18n/locale-inputs.js';
 import type {
   Article,
   Event,
@@ -71,7 +73,73 @@ export interface JsonLdProduct extends JsonLdBase<ProductType> {
   description?: string;
   image: string;
   url: string;
+  offers?: JsonLdProductOffer;
+  review?: JsonLdProductReview;
+  aggregateRating?: JsonLdProductAggregateRating;
 }
+
+const nonBlank = z.string().refine((value) => value.trim().length > 0, 'Must not be blank');
+const ratingShape = {
+  ratingValue: z.number().finite(),
+  bestRating: z.number().finite().optional(),
+  worstRating: z.number().finite().optional(),
+};
+const validRating = (rating: { ratingValue: number; bestRating?: number; worstRating?: number }) => {
+  const worst = rating.worstRating ?? 1;
+  const best = rating.bestRating ?? 5;
+  return worst < best && rating.ratingValue >= worst && rating.ratingValue <= best;
+};
+const ratingSchema = z.object({ '@type': z.literal('Rating'), ...ratingShape }).strict()
+  .refine(validRating, 'Rating must lie within worstRating and bestRating (defaults: 1 and 5)');
+const offerSchema = z.object({
+  '@type': z.literal('Offer'),
+  price: z.number().finite().nonnegative(),
+  priceCurrency: currencyCodeSchema.optional(),
+}).strict();
+const reviewSchema = z.object({
+  '@type': z.literal('Review'),
+  author: z.object({ '@type': z.enum(['Person', 'Organization']), name: nonBlank }).strict(),
+  reviewRating: ratingSchema,
+  reviewBody: nonBlank.optional(),
+}).strict();
+const aggregateRatingSchema = z.object({
+  '@type': z.literal('AggregateRating'),
+  ...ratingShape,
+  ratingCount: z.number().int().positive().optional(),
+  reviewCount: z.number().int().positive().optional(),
+}).strict()
+  .refine(validRating, 'Rating must lie within worstRating and bestRating (defaults: 1 and 5)')
+  .refine((value) => value.ratingCount !== undefined || value.reviewCount !== undefined,
+    'aggregateRating requires ratingCount or reviewCount');
+
+export type JsonLdProductOffer = z.input<typeof offerSchema>;
+export type JsonLdProductReview = z.input<typeof reviewSchema>;
+export type JsonLdProductAggregateRating = z.input<typeof aggregateRatingSchema>;
+
+type ProductSnippetData = {
+  offers?: JsonLdProductOffer;
+  review?: JsonLdProductReview;
+  aggregateRating?: JsonLdProductAggregateRating;
+} & (
+  | { offers: JsonLdProductOffer }
+  | { review: JsonLdProductReview }
+  | { aggregateRating: JsonLdProductAggregateRating }
+);
+
+export type JsonLdProductOptions =
+  | { type: ProductType; profile?: 'schema-org' }
+  | ({ type: 'Product'; profile: 'google-product-snippet' } & ProductSnippetData);
+
+const productSnippetOptionsSchema = z.object({
+  type: z.literal('Product'),
+  profile: z.literal('google-product-snippet'),
+  offers: offerSchema.optional(),
+  review: reviewSchema.optional(),
+  aggregateRating: aggregateRatingSchema.optional(),
+}).strict().refine(
+  (value) => value.offers !== undefined || value.review !== undefined || value.aggregateRating !== undefined,
+  'Google Product snippets require offers, review or aggregateRating; use schema-org for generic markup',
+);
 
 const absolute = (value: string, siteUrl: string): string => new URL(value, siteUrl).toString();
 
@@ -148,13 +216,21 @@ export const jsonLd = {
     });
   },
 
-  product(product: Product, ctx: JsonLdContext, opts: { type: ProductType }): JsonLdProduct {
+  /** Generic Schema.org by default. The opt-in snippet profile checks data, not Google eligibility. */
+  product(product: Product, ctx: JsonLdContext, opts: JsonLdProductOptions): JsonLdProduct {
+    let snippetData: Partial<ProductSnippetData> = {};
+    if (opts.profile !== undefined && opts.profile !== 'schema-org') {
+      const { offers, review, aggregateRating } = productSnippetOptionsSchema.parse(opts);
+      z.object({ name: nonBlank }).parse({ name: product.title });
+      snippetData = compact({ offers, review, aggregateRating });
+    }
     return compact({
       ...head(opts.type, ctx),
       name: product.title,
       description: product.description,
       image: imageUrl(product.image, ctx.siteUrl),
       url: absolute(ctx.url, ctx.siteUrl),
+      ...snippetData,
     });
   },
 };
