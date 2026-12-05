@@ -1,5 +1,18 @@
 # @easy-web/cli
 
+## 0.5.0
+
+### Minor Changes
+
+- dcadcb3: Allow generated content types to opt into optional descriptive cover images, including matching CMS fields.
+
+### Patch Changes
+
+- Updated dependencies [dcadcb3]
+  - @easy-web/core@1.14.0
+  - @easy-web/cms-adapters@1.14.0
+  - @easy-web/auth@1.14.0
+
 ## 0.4.0
 
 ### Minor Changes

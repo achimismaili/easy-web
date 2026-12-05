@@ -1,5 +1,16 @@
 # Changelog — @itci/easy-web-cms-adapters
 
+## 1.14.0
+
+### Minor Changes
+
+- dcadcb3: Allow generated content types to opt into optional descriptive cover images, including matching CMS fields.
+
+### Patch Changes
+
+- Updated dependencies [dcadcb3]
+  - @easy-web/core@1.14.0
+
 ## 1.13.0
 
 ### Patch Changes
