@@ -152,4 +152,23 @@ describe('content site recipes', () => {
         expect(manifest.dependencies['@easy-web/core']).toBe('^1.6.0');
         expect(content.compatibleRuntimeRange).toBe('^1.6.0');
     });
+
+    it('opts individual content types into date validation and both public read boundaries', async () => {
+        const gated = { ...type, publish: 'missing-date-means-draft' };
+        const { content, shell } = createContentSiteRecipes({ ...composition, contentTypes: [gated] });
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const definitions = String(output.files.find(({ path }) => path === 'src/content/definitions.ts')?.content);
+        const list = String(output.files.find(({ path }) => path === 'src/pages/entries/index.astro')?.content);
+        const detail = String(output.files.find(({ path }) => path === 'src/pages/entries/[slug].astro')?.content);
+        expect(definitions).toContain('z.union([z.date(), z.string()]).pipe(z.coerce.date()).optional()');
+        expect(list).toContain('isPublished(data, "missing-date-means-draft", now)');
+        expect(detail).toContain('isPublished(data, "missing-date-means-draft", now)');
+        const shellOutput = await shell.generate({ options: shellRecipe.optionsSchema.parse({}), capabilities: [], contributions: [] });
+        expect(shellOutput.files.find(({ path }) => path === 'astro.config.mjs')?.content).toContain('easy-web-publication-instant');
+        expect(String(list)).toContain('Publication instant is not configured');
+        expect(content.compatibleRuntimeRange).toBe('^1.11.0');
+        expect(generatedContentCompositionSchema.safeParse({
+            ...composition, contentTypes: [{ ...gated, publish: 'unknown' }],
+        }).success).toBe(false);
+    });
 });

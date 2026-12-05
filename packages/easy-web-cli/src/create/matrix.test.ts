@@ -173,6 +173,39 @@ function runAstro(command: 'check' | 'build', root: string): Promise<string> {
     });
 }
 
+async function readDevPage(root: string, route: string): Promise<string> {
+    // Astro disables its development request handler when VITEST is set.
+    const child = spawn(process.execPath, [astroBin, 'dev', '--root', root, '--host', '127.0.0.1', '--port', '0'], {
+        cwd: root, env: { ...process.env, VITEST: undefined, NODE_ENV: 'development', CI: 'true', NO_COLOR: '1' },
+    });
+    let serverOutput = '';
+    try {
+        const origin = await new Promise<string>((done, fail) => {
+            let output = '';
+            const timer = setTimeout(() => fail(new Error(`astro dev timed out\n${output}`)), 30_000);
+            const read = (chunk: Buffer) => {
+                output += String(chunk);
+                serverOutput += String(chunk);
+                const match = output.match(/http:\/\/127\.0\.0\.1:\d+\//);
+                if (match) { clearTimeout(timer); done(match[0]); }
+            };
+            child.stdout.on('data', read);
+            child.stderr.on('data', read);
+            child.on('error', (error) => { clearTimeout(timer); fail(error); });
+            child.on('close', (code) => { clearTimeout(timer); fail(new Error(`astro dev exited ${code}\n${output}`)); });
+        });
+        const response = await fetch(new URL(route, origin));
+        if (!response.ok) throw new Error(`astro dev returned ${response.status} for ${origin}${route}: ${await response.text()}\n${serverOutput}`);
+        return await response.text();
+    } finally {
+        if (child.exitCode === null && child.signalCode === null) {
+            const stopped = new Promise<void>((done) => child.once('close', () => done()));
+            child.kill();
+            await stopped;
+        }
+    }
+}
+
 describe('generated-project matrix: real astro check + build on createSite output', () => {
     const contentComposition = {
         contentLocales: ['en'],
@@ -399,6 +432,119 @@ describe('generated-project matrix: real astro check + build on createSite outpu
             }
         }, 300_000);
     }
+});
+
+describe('generated publication gating', () => {
+    it('filters lists, routes, translations and sitemap independently per type', async () => {
+        const composition = {
+            contentLocales: ['de', 'en'],
+            contentTypes: [{
+                id: 'entries', labels: { de: 'Beiträge', en: 'Entries' },
+                routes: { de: '/beitraege/', en: '/entries/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail', 'cms-admin'],
+                publish: 'missing-date-means-draft',
+            }, {
+                id: 'notes', labels: { de: 'Notizen', en: 'Notes' },
+                routes: { de: '/notizen/', en: '/notes/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail'],
+                publish: 'missing-date-means-published',
+            }, {
+                id: 'other', labels: { de: 'Andere', en: 'Other' },
+                routes: { de: '/andere/', en: '/other/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail'],
+            }],
+        };
+        const target = join(root, 'site');
+        await createSite(parseCreateConfig({
+            target, composition, recipes: {
+                shell: { defaultLocale: 'de' },
+                cms: { backend: cmsOptions.backend, mediaRoots: cmsOptions.mediaRoots, uiLocale: 'en' },
+            },
+        }));
+        const fixture = await mkdtemp(join(contentPackage, '.matrix-fixture-'));
+        try {
+            for (const entry of await readdir(target)) {
+                if (entry !== '.git') await cp(join(target, entry), join(fixture, entry), { recursive: true });
+            }
+            const writeEntry = async (type: string, locale: string, slug: string, key: string, date?: string | null) => {
+                const data = { title: `Synthetic ${slug}`, slug, locale, translationKey: key,
+                    ...(date !== undefined ? { publishDate: date } : {}) };
+                await writeFile(join(fixture, 'src', 'content', type, locale, `${slug}.md`),
+                    `---\n${JSON.stringify(data, null, 2)}\n---\n\nSynthetic body.\n`);
+            };
+            await writeEntry('entries', 'de', 'published', 'published-pair', '2001-01-01');
+            await writeEntry('entries', 'en', 'published-en', 'published-pair', '2001-01-01');
+            await writeEntry('entries', 'de', 'partial', 'partial-pair', '2001-01-01');
+            await writeEntry('entries', 'en', 'future-translation', 'partial-pair', '2999-01-01');
+            await writeEntry('entries', 'de', 'future', 'future', '2999-01-01');
+            await writeEntry('entries', 'de', 'empty', 'empty', '');
+            await writeEntry('entries', 'de', 'null-date', 'null-date', null);
+            await writeEntry('notes', 'de', 'future-note', 'future-note', '2999-01-01');
+            const yamlDatePath = join(fixture, 'src', 'content', 'entries', 'de', 'yaml-date.md');
+            await writeFile(yamlDatePath, '---\ntitle: YAML date\nslug: yaml-date\nlocale: de\ntranslationKey: yaml-date\npublishDate: 2001-01-01\n---\n\nSynthetic body.\n');
+            expect(await runAstro('check', fixture)).toContain('0 errors');
+            expect(await runAstro('build', fixture)).toContain('Complete!');
+            const dist = await walk(join(fixture, 'dist'));
+            expect(dist).toEqual(expect.arrayContaining([
+                'beitraege/published/index.html', 'entries/published-en/index.html',
+                'beitraege/yaml-date/index.html', 'notizen/example/index.html', 'andere/example/index.html',
+            ]));
+            for (const route of ['beitraege/example/', 'beitraege/future/', 'beitraege/empty/', 'beitraege/null-date/',
+                'entries/future-translation/', 'notizen/future-note/']) {
+                expect(dist).not.toContain(`${route}index.html`);
+            }
+            const list = await readFile(join(fixture, 'dist', 'beitraege', 'index.html'), 'utf8');
+            expect(list).toContain('/beitraege/published/');
+            for (const slug of ['future', 'empty', 'null-date', 'example']) expect(list).not.toContain(`/beitraege/${slug}/`);
+            const paired = await readFile(join(fixture, 'dist', 'beitraege', 'published', 'index.html'), 'utf8');
+            expect(paired).toContain('/entries/published-en/');
+            expect(paired).toContain('hreflang="en"');
+            const detail = await readFile(join(fixture, 'dist', 'beitraege', 'partial', 'index.html'), 'utf8');
+            expect(detail).not.toContain('/entries/future-translation/');
+            expect(detail).not.toMatch(/<link rel="alternate" hreflang=/);
+            expect(detail).toContain('href="/entries/"');
+            const sitemap = await readFile(join(fixture, 'dist', 'sitemap-0.xml'), 'utf8');
+            expect(sitemap).toContain('/beitraege/published/');
+            expect(sitemap).not.toContain('/entries/future-translation/');
+            expect(sitemap).not.toContain('/beitraege/future/');
+            const admin = await readFile(join(fixture, 'dist', 'admin', 'index.html'), 'utf8');
+            expect(admin).toContain('"name":"publishDate"');
+
+            const configPath = join(fixture, 'astro.config.mjs');
+            const config = await readFile(configPath, 'utf8');
+            expect(config).toContain("command === 'build' ? Date.now() : null");
+            // Both snapshots predate the real clock, so per-read Date.now() cannot pass this boundary test.
+            const setBuildInstant = (instant: string) => writeFile(configPath, config.replace(
+                "command === 'build' ? Date.now() : null",
+                `command === 'build' ? Date.parse(${JSON.stringify(instant)}) : null`,
+            ));
+            await setBuildInstant('2000-12-31T23:59:59.999Z');
+            await runAstro('build', fixture);
+            let boundaryDist = await walk(join(fixture, 'dist'));
+            expect(boundaryDist).not.toContain('beitraege/published/index.html');
+            expect(boundaryDist).not.toContain('entries/published-en/index.html');
+            expect(await readFile(join(fixture, 'dist', 'beitraege', 'index.html'), 'utf8')).not.toContain('/beitraege/published/');
+            await setBuildInstant('2001-01-01T00:00:00.000Z');
+            await runAstro('build', fixture);
+            boundaryDist = await walk(join(fixture, 'dist'));
+            expect(boundaryDist).toEqual(expect.arrayContaining(['beitraege/published/index.html', 'entries/published-en/index.html']));
+            expect(await readFile(join(fixture, 'dist', 'beitraege', 'index.html'), 'utf8')).toContain('/beitraege/published/');
+            expect(await readFile(join(fixture, 'dist', 'beitraege', 'published', 'index.html'), 'utf8')).toContain('/entries/published-en/');
+            await writeFile(configPath, config);
+            const devList = await readDevPage(fixture, '/beitraege/');
+            expect(devList).toContain('/beitraege/published/');
+            expect(devList).not.toContain('/beitraege/future/');
+            await writeEntry('entries', 'de', 'invalid', 'invalid', 'not-a-date');
+            await expect(runAstro('build', fixture)).rejects.toThrow(/publishDate/);
+            const invalidPath = join(fixture, 'src', 'content', 'entries', 'de', 'invalid.md');
+            for (const value of ['false', '0']) {
+                await writeFile(invalidPath, `---\ntitle: Invalid\nslug: invalid\nlocale: de\ntranslationKey: invalid\npublishDate: ${value}\n---\n\nSynthetic body.\n`);
+                await expect(runAstro('build', fixture), `publishDate: ${value}`).rejects.toThrow(/publishDate/);
+            }
+        } finally {
+            await rm(fixture, { recursive: true, force: true });
+        }
+    }, 300_000);
 });
 
 const binPath = join(here, '..', '..', 'dist', 'bin.js');
