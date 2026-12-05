@@ -1,5 +1,12 @@
 # @achimismaili/easy-web-i18n
 
+## 1.14.0
+
+### Patch Changes
+
+- Updated dependencies [dcadcb3]
+  - @easy-web/core@1.14.0
+
 ## 1.13.0
 
 ### Patch Changes

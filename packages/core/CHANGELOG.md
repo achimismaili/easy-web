@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.14.0
+
+### Minor Changes
+
+- dcadcb3: Allow generated content types to opt into optional descriptive cover images, including matching CMS fields.
+
 ## 1.13.0
 
 ### Minor Changes

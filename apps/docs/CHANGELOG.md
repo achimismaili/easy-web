@@ -1,5 +1,12 @@
 # docs
 
+## 0.0.11
+
+### Patch Changes
+
+- Updated dependencies [dcadcb3]
+  - @easy-web/core@1.14.0
+
 ## 0.0.10
 
 ### Patch Changes
