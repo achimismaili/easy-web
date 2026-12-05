@@ -1,5 +1,13 @@
 # contract-fixture
 
+## 0.0.11
+
+### Patch Changes
+
+- Updated dependencies [2897d5d]
+  - @easy-web/core@1.11.0
+  - @easy-web/cms-adapters@1.11.0
+
 ## 0.0.10
 
 ### Patch Changes

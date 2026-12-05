@@ -1,5 +1,16 @@
 # Changelog — @itci/easy-web-cms-adapters
 
+## 1.11.0
+
+### Minor Changes
+
+- 2897d5d: Add opt-in per-content-type publication gating to generated content sites.
+
+### Patch Changes
+
+- Updated dependencies [2897d5d]
+  - @easy-web/core@1.11.0
+
 ## 1.10.0
 
 ### Minor Changes

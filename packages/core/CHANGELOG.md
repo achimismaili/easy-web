@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.11.0
+
+### Minor Changes
+
+- 2897d5d: Add opt-in per-content-type publication gating to generated content sites.
+
 ## 1.10.0
 
 ### Minor Changes
