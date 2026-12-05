@@ -1,5 +1,21 @@
 # @easy-web/cli
 
+## 0.3.0
+
+### Minor Changes
+
+- e5cf816: Add opt-in bilingual DE/EN content generation with localized CMS editing and validated page/sitemap alternates.
+
+### Patch Changes
+
+- c32344a: Add optional CMS-controlled numeric ordering to generated content compositions and lists.
+  Admit the CLI 0.3 release in first-party recipe compatibility metadata.
+- Updated dependencies [e5cf816]
+- Updated dependencies [c32344a]
+  - @easy-web/core@1.10.0
+  - @easy-web/cms-adapters@1.10.0
+  - @easy-web/auth@1.10.0
+
 ## 0.2.1
 
 ### Patch Changes

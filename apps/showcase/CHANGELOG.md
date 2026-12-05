@@ -1,5 +1,13 @@
 # showcase
 
+## 0.0.24
+
+### Patch Changes
+
+- Updated dependencies [e5cf816]
+- Updated dependencies [c32344a]
+  - @easy-web/core@1.10.0
+
 ## 0.0.23
 
 ### Patch Changes

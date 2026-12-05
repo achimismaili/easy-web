@@ -1,5 +1,13 @@
 # @easy-web/core
 
+## 1.10.0
+
+### Minor Changes
+
+- e5cf816: Add opt-in bilingual DE/EN content generation with localized CMS editing and validated page/sitemap alternates.
+- c32344a: Add optional CMS-controlled numeric ordering to generated content compositions and lists.
+  Admit the CLI 0.3 release in first-party recipe compatibility metadata.
+
 ## 1.9.1
 
 ### Patch Changes
