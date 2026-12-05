@@ -65,7 +65,7 @@ not clone a site, copy a pilot, or read a customer repository.
 Content generation supports one locale matching `shell.defaultLocale`, or the
 opt-in DE/EN pair with a distinct label and route for each locale. It supports
 one or more content types, required `title`/`slug`/`body`, optional
-`summary`/`image`/`order`, and `list`/`detail` plus optional `navigation` bindings. At
+`summary`/`image`/`order`/`schedule`, and `list`/`detail` plus optional `navigation` bindings. At
 most one type can be `primary`; that marker describes its graph role, not a
 homepage renderer. Routes use non-reserved lowercase path segments and must not
 overlap. Unsupported locale combinations, traits, homepage bindings, and
@@ -80,6 +80,26 @@ unbounded integer field. Bilingual or ordered consumers require core `^1.10.0`
 and, when selected, CMS adapters `^1.10.0`; those floors assume both features
 first ship together in 1.10.0. Other content-only compositions retain `^1.6.0`,
 and CMS compositions without either feature retain `^1.9.0`.
+
+### Add dates to a content type
+
+Add `"schedule"` to a type's `traits` to require `startDate` and allow an optional
+`endDate`. For example, `"traits": ["title", "slug", "body", "schedule"]`
+works with any chosen type ID and routes. Dates are calendar dates in
+`YYYY-MM-DD` form; quote dates to validate the original calendar value. Unquoted
+YAML dates are also accepted, but the YAML parser may normalize an invalid date
+before validation. An empty or null end date means no end; an invalid quoted
+date, missing start or end before start fails the build. The generated example
+uses synthetic dates.
+
+Lists and details show locale-formatted dates with semantic `<time>` elements
+in UTC; labels are German for German locales and English otherwise.
+The existing CMS trait fields expose a required start and optional end with
+date-only UTC widgets. Schedule dates do not filter or sort content: default slug
+ordering and the opt-in `order` trait remain unchanged. The feature does not
+provide event times, time zones, recurrence, upcoming-event filtering or automatic
+schedule-based publishing. Publication gating is a separate option below.
+Schedule alone uses the existing core `^1.6.0` and CMS `^1.9.0` runtime floors.
 
 ### Opt in to publication gating
 

@@ -68,7 +68,7 @@ role and bindings; nothing is copied from a live website.
 
 Content generation accepts one locale or the German/English pair, with the first
 locale matching `shell.defaultLocale`. Each content type requires
-`title`/`slug`/`body`, may add `summary`, `image` or `order`, and needs both
+`title`/`slug`/`body`, may add `summary`, `image`, `order` or `schedule`, and needs both
 list/detail bindings; navigation and CMS editing are optional. The `primary` marker
 is a graph role, not an automatic homepage. Paths must use non-reserved lowercase
 segments and must not overlap another collection's list/detail routes. Other
@@ -107,6 +107,22 @@ slug/ID tie-breaks. Adding `cms-admin` and the CMS recipe also creates localized
 editor collections and an optional order field. Bilingual or ordered sites require
 `@easy-web/core` in the `^1.10.0` range, and CMS sites also require
 `@easy-web/cms-adapters` in that range.
+
+### Add schedule dates
+
+Add `"schedule"` to a content type's traits to generate a required `startDate`
+and optional `endDate`. Use quoted calendar dates such as `"2030-06-15"` to
+validate the original value. Unquoted YAML dates are accepted, but the YAML
+parser may normalize an invalid date before validation. Invalid quoted dates,
+a missing start, and an end before the start fail the build; an empty or null
+end is omitted. Lists and detail pages format dates in the content locale using
+UTC, with German or English labels, and the optional CMS editor exposes
+date-only UTC fields.
+
+The schedule does not change list ordering or filter entries. It does not support
+event times, time zones, recurrence or automatic publication; publication gating
+is a separate option. Schedule alone retains the core `^1.6.0` and CMS
+`^1.9.0` runtime floors. The generated example dates are placeholders.
 
 ### Gate publication by content type
 

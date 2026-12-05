@@ -73,6 +73,20 @@ describe('content site recipes', () => {
         expect(content.compatibleRuntimeRange).toBe('^1.10.0');
     });
 
+    it('opts a content type into the shared schedule contract without changing list ordering', async () => {
+        const { content } = createContentSiteRecipes({
+            ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'body', 'schedule'] }],
+        });
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const file = (path: string) => String(output.files.find((entry) => entry.path === path)?.content);
+        expect(file('src/content/definitions.ts')).toContain('scheduleTraitSchema.unwrap().extend');
+        expect(file('src/lib/content/entries.ts')).toContain('HasSchedule');
+        expect(file('src/pages/entries/index.astro')).toContain('.map(toItem).sort((left, right) => left.href');
+        expect(file('src/pages/entries/index.astro')).toContain('ContentSchedule schedule={item}');
+        expect(file('src/pages/entries/[slug].astro')).toContain('ContentSchedule schedule={rendered}');
+        expect(JSON.parse(file('package.json')).dependencies['@easy-web/core']).toBe('^1.6.0');
+    });
+
     it('uses bracket access for kebab-case collection IDs and nested route imports', async () => {
         const recipes = createContentSiteRecipes({ ...composition, contentTypes: [{ ...type, id: 'example-entry', routes: { en: '/library/entries' } }] });
         const content = await recipes.content.generate({ options: {}, capabilities: [], contributions: [] });
