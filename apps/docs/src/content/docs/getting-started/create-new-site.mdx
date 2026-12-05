@@ -66,13 +66,47 @@ shared Card contract. The detail page renders markdown through Prose and uses
 Media for the local Astro image asset. The capability graph includes the content
 role and bindings; nothing is copied from a live website.
 
-The first content slice accepts one locale matching `shell.defaultLocale`, one or
-more content types, required `title`/`slug`/`body`, optional `summary`/`image`, and
-both list/detail bindings with optional navigation. The `primary` marker is a graph
-role, not an automatic homepage. Paths must use non-reserved lowercase segments
-and must not overlap another collection's list/detail routes.
-Other traits/bindings, multiple locales, and combining top-level composition with
-application auth are explicitly rejected for now. CMS is opt-in as described below.
+Content generation accepts one locale or the German/English pair, with the first
+locale matching `shell.defaultLocale`. Each content type requires
+`title`/`slug`/`body`, may add `summary`, `image` or `order`, and needs both
+list/detail bindings; navigation and CMS editing are optional. The `primary` marker
+is a graph role, not an automatic homepage. Paths must use non-reserved lowercase
+segments and must not overlap another collection's list/detail routes. Other
+traits and bindings, other multilingual combinations, and combining top-level
+composition with application auth are rejected. CMS is opt-in as described below.
+
+### Generate bilingual or ordered content
+
+With CLI 0.3.0 or later, use the German/English pair and provide a label and route
+for each language. The first locale is the default:
+
+```json
+{
+  "target": "./new-site",
+  "recipes": {
+    "shell": { "siteName": "Example Site", "defaultLocale": "de", "noIndex": true }
+  },
+  "composition": {
+    "contentLocales": ["de", "en"],
+    "contentTypes": [{
+      "id": "entries",
+      "primary": true,
+      "labels": { "de": "Einträge", "en": "Entries" },
+      "routes": { "de": "/beitraege/", "en": "/entries/" },
+      "traits": ["title", "slug", "body", "order"],
+      "bindings": ["list", "detail", "navigation"]
+    }]
+  }
+}
+```
+
+Generated bilingual entries live in locale subfolders and use a `locale` and
+`translationKey` to connect translations. The optional integer `order` sorts
+each locale's list ascending; entries without an order appear last, with stable
+slug/ID tie-breaks. Adding `cms-admin` and the CMS recipe also creates localized
+editor collections and an optional order field. Bilingual or ordered sites require
+`@easy-web/core` in the `^1.10.0` range, and CMS sites also require
+`@easy-web/cms-adapters` in that range.
 
 Generated shells include strict Astro typechecking, shared tokens and `SeoHead`.
 After installing dependencies and replacing the placeholder site URL in
