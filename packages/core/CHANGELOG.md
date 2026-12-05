@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.13.0
+
+### Minor Changes
+
+- 84e809f: Generate optional photo galleries for content types, including CMS photo fields and accessible alt text.
+
 ## 1.12.0
 
 ### Minor Changes
