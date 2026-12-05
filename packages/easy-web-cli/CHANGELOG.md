@@ -1,5 +1,15 @@
 # @easy-web/cli
 
+## 0.3.2
+
+### Patch Changes
+
+- ea4f634: Generate opt-in schedule dates in content schemas, lists, detail pages and CMS forms.
+- Updated dependencies [ea4f634]
+  - @easy-web/core@1.12.0
+  - @easy-web/auth@1.12.0
+  - @easy-web/cms-adapters@1.12.0
+
 ## 0.3.1
 
 ### Patch Changes
