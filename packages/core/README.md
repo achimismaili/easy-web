@@ -20,6 +20,25 @@ The base package for the `@easy-web/*` family. It owns the shared content contra
  
 Four concerns remain separate because they depend on a specific platform or runtime: `@easy-web/swa` for Azure Static Web Apps, the `cms-adapters` package for Decap CMS, `@easy-web/auth` for React and MSAL authentication, and `@easy-web/brand` for brand tooling.
 
+## Product JSON-LD
+
+`jsonLd.product(product, context, { type: 'Product' | 'Motorcycle' })` from
+`@easy-web/core/contracts` generates generic Schema.org markup, unchanged by
+this opt-in API. Set `profile: 'schema-org'` explicitly for the same behavior.
+For Google Product snippets, use `type: 'Product'` and
+`profile: 'google-product-snippet'`, supplying at least one genuine `offers`
+(`Offer` with a finite nonnegative numeric price), `review` (named author and
+rating), or `aggregateRating` (rating and a positive integer review/rating count).
+Missing or malformed snippet data throws a Zod validation error. Nothing is
+invented, and the base `Product` content contract remains unchanged.
+
+Generic markup can still trigger Google's Product diagnostics; the generic
+profile does not opt out of detection. Rental rates must not be represented as
+sale offers just to clear those errors. Data must reflect visible page content.
+Shape validation does not establish Google eligibility or guarantee rich results.
+See the [core reference](../../apps/docs/src/content/docs/packages/core.mdx#product-structured-data-profiles)
+for supported shapes, limits, and pilot validation guidance.
+
 ## Public build information (opt-in)
 
 ```ts
