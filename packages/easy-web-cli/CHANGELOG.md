@@ -1,5 +1,18 @@
 # @easy-web/cli
 
+## 0.4.0
+
+### Minor Changes
+
+- 84e809f: Generate optional photo galleries for content types, including CMS photo fields and accessible alt text.
+
+### Patch Changes
+
+- Updated dependencies [84e809f]
+  - @easy-web/core@1.13.0
+  - @easy-web/auth@1.13.0
+  - @easy-web/cms-adapters@1.13.0
+
 ## 0.3.2
 
 ### Patch Changes
