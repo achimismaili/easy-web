@@ -87,6 +87,19 @@ describe('content site recipes', () => {
         expect(JSON.parse(file('package.json')).dependencies['@easy-web/core']).toBe('^1.6.0');
     });
 
+    it('generates an independent photo gallery without adding a cover image', async () => {
+        const { content } = createContentSiteRecipes({
+            ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'body', 'photos'] }],
+        });
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const file = (path: string) => String(output.files.find((entry) => entry.path === path)?.content);
+        expect(file('src/content/definitions.ts')).toContain('photosTraitSchema');
+        expect(file('src/lib/content/entries.ts')).toContain('HasPhotos');
+        expect(file('src/lib/content/entries.ts')).not.toContain('image: data.image');
+        expect(file('src/pages/entries/[slug].astro')).toContain('<GalleryImageGrid items={entry.data.photos} columns={3} gap="md" aspectRatio="auto" />');
+        expect(JSON.parse(file('package.json')).dependencies).toEqual({ '@easy-web/core': '^1.6.0', sharp: '^0.35.0' });
+    });
+
     it('uses bracket access for kebab-case collection IDs and nested route imports', async () => {
         const recipes = createContentSiteRecipes({ ...composition, contentTypes: [{ ...type, id: 'example-entry', routes: { en: '/library/entries' } }] });
         const content = await recipes.content.generate({ options: {}, capabilities: [], contributions: [] });
@@ -95,7 +108,6 @@ describe('content site recipes', () => {
     });
 
     it.each([
-        { traits: ['title', 'slug', 'body', 'photos'] },
         { traits: ['title', 'slug', 'body', 'money'], currency: 'EUR' },
         { bindings: ['homepage', 'list', 'detail'], traits: ['title', 'slug', 'image', 'featured', 'body'] },
         { bindings: ['list'] },

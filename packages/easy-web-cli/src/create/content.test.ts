@@ -133,7 +133,6 @@ describe('content-aware CLI composition', () => {
 
     it.each([
         { composition: { ...composition, contentTypes: [{ ...composition.contentTypes[0], traits: ['title', 'slug'] }] } },
-        { composition: { ...composition, contentTypes: [{ ...composition.contentTypes[0], traits: ['title', 'slug', 'body', 'photos'] }] } },
         { composition, recipes: { shell: { defaultLocale: 'de' } } },
         { composition, recipes: { auth: {} } },
         { composition, recipes: { cms: {

@@ -81,6 +81,8 @@ const backend = {
   tenantId: 'PLACEHOLDER_TENANT', appId: 'PLACEHOLDER_APP', branch: 'main',
 };
 const profiles = [
+  { name: 'content-photos', core: '1.6.0', content: true, photos: true, noIndex: false },
+  { name: 'cms-photos', core: '1.9.0', content: true, cms: true, photos: true, noIndex: false },
   { name: 'shell', core: '1.5.0', noIndex: false },
   { name: 'content-basic', core: '1.6.0', content: true, noIndex: false },
   { name: 'content-images', core: '1.6.0', content: true, images: true, noIndex: true },
@@ -101,7 +103,7 @@ async function consume(root, cli, profile) {
       contentLocales: ['de'],
       contentTypes: [{
         id: 'bikes', primary: true, labels: { de: 'Motorcycles' }, routes: { de: '/bikes/' },
-        traits: ['title', 'slug', 'body', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['schedule'] : [])],
+        traits: ['title', 'slug', 'body', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['schedule'] : []), ...(profile.photos ? ['photos'] : [])],
         bindings: ['list', 'detail', 'navigation', ...(profile.cms ? ['cms-admin'] : [])],
       }],
     } } : {}),
@@ -115,7 +117,7 @@ async function consume(root, cli, profile) {
   const manifest = await readJson(manifestPath);
   assert.equal(manifest.dependencies['@easy-web/core'], `^${profile.core}`);
   assert.equal(manifest.dependencies['@easy-web/cms-adapters'], profile.cms ? '^1.9.0' : undefined);
-  assert.equal(manifest.dependencies.sharp, profile.images || profile.cms ? '^0.35.0' : undefined);
+  assert.equal(manifest.dependencies.sharp, profile.images || profile.photos || profile.cms ? '^0.35.0' : undefined);
   assert.equal(manifest.pnpm, undefined, 'Generated sites must not bypass dependency policies');
   const workspace = await readFile(join(target, 'pnpm-workspace.yaml'), 'utf8');
   assert.equal(workspace, 'allowBuilds:\n  esbuild: true\n  sharp: true\n');
@@ -129,12 +131,26 @@ async function consume(root, cli, profile) {
       .replace('../../assets/images/content-example.svg', '/src/assets/images/content-example.svg')
       + '\n![CMS body image](/src/assets/images/content-example.svg)\n');
   }
+  if (profile.photos) {
+    const folder = join(target, 'src', 'content', 'bikes');
+    await writeFile(join(folder, 'empty.md'), '---\ntitle: Empty\nslug: empty\nphotos: []\n---\n\nEmpty gallery.\n');
+    await writeFile(join(folder, 'missing.md'), '---\ntitle: Missing\nslug: missing\n---\n\nMissing gallery.\n');
+    await writeFile(join(folder, 'cleared.md'), '---\ntitle: Cleared\nslug: cleared\nphotos: null\n---\n\nCleared gallery.\n');
+    const entry = join(folder, 'example.md');
+    const markdown = await readFile(entry, 'utf8');
+    const end = markdown.indexOf('\n---\n', 4);
+    const data = JSON.parse(markdown.slice(4, end));
+    if (profile.cms) data.photos[0].src = '/src/assets/images/content-example.svg';
+    data.photos.push({ src: data.photos[0].src, alt: 'Second synthetic photo' });
+    await writeFile(entry, `---\n${JSON.stringify(data, null, 2)}${markdown.slice(end)}`);
+  }
   await install(target);
   const core = await installedPackage(target, '@easy-web/core', profile.core);
   if (profile.content) {
     const traits = await readFile(join(core, 'dist', 'contracts', 'traits.js'), 'utf8');
     assert(traits.includes('titleTraitSchema') && traits.includes('slugTraitSchema'));
     if (profile.schedule) assert(traits.includes('scheduleTraitSchema'));
+    if (profile.photos) assert(traits.includes('photosTraitSchema'));
   }
   if (profile.cms) {
     const cms = await installedPackage(target, '@easy-web/cms-adapters', '1.9.0');
@@ -166,6 +182,16 @@ async function consume(root, cli, profile) {
       assert.equal(/name="robots" content="noindex, nofollow"/.test(page), profile.noIndex);
     }
     if (profile.images) assert.match(detail, /src="\/_astro\/content-example[^"]*\.svg"/);
+    if (profile.photos) {
+      assert.match(detail, /src="\/_astro\/content-example[^"]*\.svg"/);
+      assert(detail.includes('alt="Kreis auf dunklem Hintergrund"'));
+      assert(detail.indexOf('alt="Kreis auf dunklem Hintergrund"') < detail.indexOf('alt="Second synthetic photo"'));
+      assert(detail.includes('ew-gallery-grid'));
+      assert(!list.includes('content-example'), 'Photos do not become card covers');
+      for (const slug of ['empty', 'missing', 'cleared']) {
+        assert(!(await output('bikes', slug, 'index.html')).includes('ew-gallery-grid'));
+      }
+    }
     if (profile.cms) {
       const admin = await output('admin', 'index.html');
       assert(admin.includes('name="robots" content="noindex"'));
@@ -177,7 +203,15 @@ async function consume(root, cli, profile) {
       assert.equal(editor.locale, 'de');
       assert.equal(editor.collections[0].folder, 'src/content/bikes');
       assert.deepEqual(editor.collections[0].fields.map(({ name }) => name),
-        ['title', 'slug', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['startDate', 'endDate'] : []), 'body']);
+        ['title', 'slug', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['startDate', 'endDate'] : []), ...(profile.photos ? ['photos'] : []), 'body']);
+      if (profile.photos) {
+        const photos = editor.collections[0].fields.find(({ name }) => name === 'photos');
+        assert.equal(photos.widget, 'list');
+        assert.equal(photos.required, false);
+        assert.deepEqual(photos.fields.map(({ name }) => name), ['src', 'alt']);
+        assert(photos.fields.every(({ required }) => required));
+        assert.equal(photos.fields[0].public_folder ?? editor.public_folder, '/src/assets/images');
+      }
       if (profile.schedule) {
         const fields = editor.collections[0].fields;
         for (const [name, required] of [['startDate', true], ['endDate', false]]) {
@@ -197,6 +231,11 @@ async function consume(root, cli, profile) {
       }
       if (!profile.noIndex) assert(!(await output('sitemap-0.xml')).includes('/admin'));
     }
+  }
+  if (profile.photos) {
+    await writeFile(join(target, 'src', 'content', 'bikes', 'invalid.md'),
+      '---\ntitle: Invalid\nslug: invalid\nphotos:\n  - src: ../../assets/images/content-example.svg\n    alt: "   "\n---\n\nInvalid photo.\n');
+    await assert.rejects(run(target, process.execPath, [pnpm, 'build']), /alt|photos/i);
   }
   process.stdout.write(`${profile.name}: packed CLI -> registry core ${profile.core}${profile.cms ? ' / CMS 1.9.0' : ''}; typecheck/build and output assertions passed\n`);
 }
@@ -362,7 +401,7 @@ async function consumeBilingualOrderedContent(root, cli, archives, versions) {
         id: 'bikes', primary: true,
         labels: { de: 'Fahrraeder', en: 'Bikes' },
         routes: { de: '/fahrraeder/', en: '/bikes/' },
-        traits: ['title', 'slug', 'body', 'order'],
+        traits: ['title', 'slug', 'body', 'order', 'photos'],
         bindings: ['list', 'detail', 'navigation', 'cms-admin'],
       }],
     },
@@ -418,7 +457,7 @@ async function consumeBilingualOrderedContent(root, cli, archives, versions) {
   ]);
   for (const [index, collection] of editor.collections.entries()) {
     const fields = collection.fields;
-    assert.deepEqual(fields.map(({ name }) => name), ['title', 'slug', 'order', 'locale', 'translationKey', 'body']);
+    assert.deepEqual(fields.map(({ name }) => name), ['title', 'slug', 'order', 'photos', 'locale', 'translationKey', 'body']);
     const order = fields.find(({ name }) => name === 'order');
     assert.equal(order.widget, 'number');
     assert.equal(order.required, false);
@@ -433,6 +472,8 @@ async function consumeBilingualOrderedContent(root, cli, archives, versions) {
 
   const de = await output('fahrraeder', 'd-neg', 'index.html');
   const en = await output('bikes', 'e-neg', 'index.html');
+  assert((await output('fahrraeder', 'example', 'index.html')).includes('alt="Kreis auf dunklem Hintergrund"'));
+  assert((await output('bikes', 'example', 'index.html')).includes('alt="Circle on a dark background"'));
   const site = 'https://replace-with-your-domain.example';
   for (const [html, canonical] of [[de, '/fahrraeder/d-neg/'], [en, '/bikes/e-neg/']]) {
     const links = html.match(/<link\b[^>]*>/g) ?? [];

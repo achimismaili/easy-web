@@ -68,12 +68,22 @@ role and bindings; nothing is copied from a live website.
 
 Content generation accepts one locale or the German/English pair, with the first
 locale matching `shell.defaultLocale`. Each content type requires
-`title`/`slug`/`body`, may add `summary`, `image`, `order` or `schedule`, and needs both
+`title`/`slug`/`body`, may add `summary`, `image`, `photos`, `order` or `schedule`, and needs both
 list/detail bindings; navigation and CMS editing are optional. The `primary` marker
 is a graph role, not an automatic homepage. Paths must use non-reserved lowercase
 segments and must not overlap another collection's list/detail routes. Other
 traits and bindings, other multilingual combinations, and combining top-level
 composition with application auth are rejected. CMS is opt-in as described below.
+
+### Add photos
+
+Add `"photos"` to a type's traits for a static, uncropped grid after the detail
+body. Entries hold a `photos` list of `{ src, alt }` objects: use local Astro
+images and non-blank alt text. Missing, null and empty lists render no gallery.
+The optional CMS list provides image and alt fields. The synthetic starter photo
+uses the configured media root. Photos never become card covers or social images;
+select `image` separately. The generated editor does not expose captions or grid
+layout options. The runtime floors remain core `^1.6.0` and CMS `^1.9.0`.
 
 ### Generate bilingual or ordered content
 
