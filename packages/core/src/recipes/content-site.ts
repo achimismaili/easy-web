@@ -7,7 +7,7 @@ import type { ShellConfiguration, ShellRecipeOptions } from './shell-recipe.js';
 import type { RecipeGeneratedFile, RecipeMetadata } from './types.js';
 import type { RecipeOutputContribution } from './schema.js';
 
-const supportedTraits = new Set(['title', 'slug', 'summary', 'image', 'body', 'order']);
+const supportedTraits = new Set(['title', 'slug', 'summary', 'image', 'body', 'order', 'schedule']);
 const supportedBindings = new Set(['list', 'detail', 'navigation', 'cms-admin']);
 const contentRuntimeRange = '^1.6.0';
 const orderedContentRuntimeRange = '^1.10.0';
@@ -77,11 +77,12 @@ function collectionSchema(type: ContentTypeDefinition, locales: readonly string[
         shapes.push("translationKey: z.string().min(1).regex(/\\S/, 'Darf nicht nur aus Leerzeichen bestehen.')");
     }
     if (type.traits.includes('order')) shapes.push('...optionalOrderTraitSchema.unwrap().shape');
+    if (type.traits.includes('schedule')) shapes.push('...scheduleTraitSchema.unwrap().extend({ startDate: scheduleDate, endDate: optionalScheduleDate }).shape');
     if (type.publish) shapes.push("publishDate: z.preprocess((value) => value === '' || value === null ? undefined : value, z.union([z.date(), z.string()]).pipe(z.coerce.date()).optional())");
     // File-based IDs keep duplicate public slugs visible to route validation.
     return `${JSON.stringify(type.id)}: defineCollection({
     loader: glob({ pattern: '**/*.md', base: ${JSON.stringify(`./src/content/${type.id}`)}, generateId: ({ entry }) => entry.replace(/\\.md$/, '') }),
-    schema: ${type.traits.includes('image') ? '({ image }) => ' : ''}z.object({ ${shapes.join(', ')} }).strict(),
+    schema: ${type.traits.includes('image') ? '({ image }) => ' : ''}z.object({ ${shapes.join(', ')} }).strict()${type.traits.includes('schedule') ? `.refine((data) => !data.endDate || data.endDate >= data.startDate, { path: ['endDate'], message: 'End date must not precede start date' })` : ''},
   })`;
 }
 
@@ -92,6 +93,7 @@ function adapterSource(type: ContentTypeDefinition, index: number, locales: read
         ...(type.traits.includes('summary') ? ['HasSummary'] : []),
         ...(type.traits.includes('image') ? ['HasImage'] : []),
         ...(type.traits.includes('order') ? ['HasOptionalOrder'] : []),
+        ...(type.traits.includes('schedule') ? ['HasSchedule'] : []),
     ];
     const localeType = locales.map((locale) => JSON.stringify(locale)).join(' | ');
     const defaultLocale = locales[0]!;
@@ -103,12 +105,13 @@ import { composition } from '../../content/definitions';
 type Entry = CollectionEntry<${JSON.stringify(type.id)}>;
 assertImplements<Entry['data'], ${contracts.join(' & ')}>();
 ${localized ? `type ContentLocale = ${localeType};\n` : ''}
-export function toItem(entry: Entry${localized ? `, locale: ContentLocale = ${JSON.stringify(defaultLocale)}, basePath = import.meta.env.BASE_URL.replace(/\\/$/, '')` : ''}): Item & Linkable {
+export function toItem(entry: Entry${localized ? `, locale: ContentLocale = ${JSON.stringify(defaultLocale)}, basePath = import.meta.env.BASE_URL.replace(/\\/$/, '')` : ''}): Item & Linkable${type.traits.includes('schedule') ? ' & HasSchedule' : ''} {
   const data = entry.data;
   return {
     title: data.title,
     ${type.traits.includes('summary') ? 'description: data.summary,' : ''}
     ${type.traits.includes('image') ? 'image: data.image,' : ''}
+    ${type.traits.includes('schedule') ? 'startDate: data.startDate,\n    endDate: data.endDate,' : ''}
     href: ${localized ? `basePath + ` : `import.meta.env.BASE_URL.replace(/\\/$/, '') + `}composition.contentTypes[${index}].routes[${localized ? 'locale' : JSON.stringify(defaultLocale)}].replace(/\\/$/, '') + '/' + data.slug + '/',
   };
 }
@@ -162,6 +165,7 @@ ${type.traits.includes('order') ? "import { compareContentOrder } from '@easy-we
 ${type.publish ? "import { isPublished } from '@easy-web/core/contracts';" : ''}
 import Card from '@easy-web/core/components/Card.astro';
 import CardGrid from '@easy-web/core/components/CardGrid.astro';
+${type.traits.includes('schedule') ? `import ContentSchedule from '${prefix}components/ContentSchedule.astro';` : ''}
 ${localized ? "import { getAlternateLinks, ambientTrailingSlash } from '@easy-web/core/i18n';" : ''}
 
 ${localizedBaseSetup}
@@ -175,7 +179,7 @@ ${alternateSetup}
 <Base title={${JSON.stringify(type.labels[locale])}}${localized ? ` locale={${JSON.stringify(locale)}} basePath={sitePrefix} alternates={alternates} alternateHref={alternateHref}` : ''}>
   <h1>{${JSON.stringify(type.labels[locale])}}</h1>
   <CardGrid>
-    {items.map((item) => <Card item={item} />)}
+    ${type.traits.includes('schedule') ? `{items.map((item) => <div><Card item={item} /><ContentSchedule schedule={item} locale={${JSON.stringify(locale)}} /></div>)}` : '{items.map((item) => <Card item={item} />)}'}
   </CardGrid>
 </Base>
 `;
@@ -214,11 +218,12 @@ function detailSource(type: ContentTypeDefinition, locale: string, composition: 
     const localeArgument = localized ? `, ${JSON.stringify(locale)}` : '';
     return `---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
-import type { Rendered, Item, Linkable } from '@easy-web/core/contracts';
+import type { Rendered, Item, Linkable${type.traits.includes('schedule') ? ', HasSchedule' : ''} } from '@easy-web/core/contracts';
 ${type.publish ? "import { isPublished } from '@easy-web/core/contracts';" : ''}
 import Base from '${prefix}layouts/Base.astro';
 import { toItem } from '${prefix}lib/content/${type.id}';
 import Prose from '@easy-web/core/components/Prose.astro';
+${type.traits.includes('schedule') ? `import ContentSchedule from '${prefix}components/ContentSchedule.astro';` : ''}
 ${localized ? "import { getAlternateLinks, ambientTrailingSlash } from '@easy-web/core/i18n';" : ''}
 ${type.traits.includes('image') ? "import Media from '@easy-web/core/components/Media.astro';" : ''}
 interface Props { entry: CollectionEntry<${JSON.stringify(type.id)}>${localized ? '; localizedPaths?: Record<string, string>' : ''} }
@@ -259,13 +264,14 @@ const alternates = localizedPathGroups ? getAlternateLinks({
 const alternateHref = alternates.find(({ hreflang }) => hreflang !== ${JSON.stringify(locale)} && hreflang !== 'x-default')?.href
   ?? sitePrefix + ${alternateListRoute};
 ` : ''}
-const rendered: Rendered<Item & Linkable> = { ...toItem(entry${localeArgument}), ...(await render(entry)) };
+const rendered: Rendered<Item & Linkable${type.traits.includes('schedule') ? ' & HasSchedule' : ''}> = { ...toItem(entry${localeArgument}), ...(await render(entry)) };
 const { Content } = rendered;
 ---
 <Base title={rendered.title} description={rendered.description}${localized ? ` locale={${JSON.stringify(locale)}} basePath={sitePrefix} alternates={alternates} alternateHref={alternateHref}` : ''}${type.traits.includes('image') ? ' image={rendered.image?.src && (typeof rendered.image.src === \'string\' ? rendered.image.src : rendered.image.src.src)}' : ''}>
   <Prose>
     <h1>{rendered.title}</h1>
     {rendered.description && <p>{rendered.description}</p>}
+    ${type.traits.includes('schedule') ? `<ContentSchedule schedule={rendered} locale={${JSON.stringify(locale)}} />` : ''}
     ${type.traits.includes('image') ? '{rendered.image && <Media image={rendered.image} />}' : ''}
     <Content />
   </Prose>
@@ -283,7 +289,14 @@ function contentFiles(composition: ContentComposition, options: ContentSiteOptio
     const files: RecipeGeneratedFile[] = [
         { path: 'src/content/definitions.ts', content: `import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
-import { titleTraitSchema, slugTraitSchema${composition.contentTypes.some((type) => type.traits.includes('summary')) ? ', summaryTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('image')) ? ', imageTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('order')) ? ', optionalOrderTraitSchema' : ''} } from '@easy-web/core/contracts';
+import { titleTraitSchema, slugTraitSchema${composition.contentTypes.some((type) => type.traits.includes('summary')) ? ', summaryTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('image')) ? ', imageTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('order')) ? ', optionalOrderTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('schedule')) ? ', scheduleTraitSchema' : ''} } from '@easy-web/core/contracts';
+
+${composition.contentTypes.some((type) => type.traits.includes('schedule')) ? `const scheduleDate = z.union([
+  z.date().refine((date) => date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0, 'Expected a date without a time'),
+  z.iso.date().pipe(z.coerce.date()),
+]);
+const optionalScheduleDate = z.preprocess((value) => value === '' || value === null ? undefined : value, scheduleDate.optional());
+` : ''}
 
 export const composition = ${JSON.stringify(composition, null, 2)} as const;
 
@@ -297,6 +310,20 @@ export const collections = {
             ...(composition.contentTypes.some((type) => type.traits.includes('image')) ? { sharp: '^0.35.0' } : {}),
         } }, null, 2)}\n` },
     ];
+    if (composition.contentTypes.some((type) => type.traits.includes('schedule'))) {
+        files.push({ path: 'src/components/ContentSchedule.astro', content: `---
+import type { HasSchedule } from '@easy-web/core/contracts';
+interface Props { schedule: HasSchedule; locale: string }
+const { schedule, locale } = Astro.props;
+const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+const labels = new Intl.Locale(locale).language === 'de' ? { start: 'Beginn', end: 'Ende' } : { start: 'Start', end: 'End' };
+---
+<p>
+  {labels.start}: <time datetime={schedule.startDate.toISOString().slice(0, 10)}>{formatter.format(schedule.startDate)}</time>
+  {schedule.endDate && <> · {labels.end}: <time datetime={schedule.endDate.toISOString().slice(0, 10)}>{formatter.format(schedule.endDate)}</time></>}
+</p>
+` });
+    }
     if (composition.contentTypes.some((type) => type.traits.includes('image'))) {
         files.push({ path: exampleImage, content: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#334155"/><circle cx="320" cy="180" r="90" fill="#94a3b8"/></svg>\n' });
     }
@@ -308,6 +335,7 @@ export const collections = {
                 title: `${type.labels[locale]} - ${isGerman ? 'Beispiel' : 'Example'}`,
                 slug: 'example',
                 ...(localized ? { locale, translationKey: 'example' } : {}),
+                ...(type.traits.includes('schedule') ? { startDate: '2030-06-15', endDate: '2030-06-16' } : {}),
                 ...(type.traits.includes('summary') ? { summary: isGerman ? 'Generierter Beispielinhalt.' : 'Generated example content.' } : {}),
                 ...(type.traits.includes('image') ? {
                     image: {

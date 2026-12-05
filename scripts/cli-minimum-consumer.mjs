@@ -84,8 +84,10 @@ const profiles = [
   { name: 'shell', core: '1.5.0', noIndex: false },
   { name: 'content-basic', core: '1.6.0', content: true, noIndex: false },
   { name: 'content-images', core: '1.6.0', content: true, images: true, noIndex: true },
+  { name: 'content-schedule', core: '1.6.0', content: true, schedule: true, noIndex: false },
   { name: 'cms-basic', core: '1.9.0', content: true, cms: true, noIndex: false },
   { name: 'cms-images', core: '1.9.0', content: true, cms: true, images: true, noIndex: true },
+  { name: 'cms-schedule', core: '1.9.0', content: true, cms: true, schedule: true, noIndex: false },
 ];
 
 async function consume(root, cli, profile) {
@@ -99,7 +101,7 @@ async function consume(root, cli, profile) {
       contentLocales: ['de'],
       contentTypes: [{
         id: 'bikes', primary: true, labels: { de: 'Motorcycles' }, routes: { de: '/bikes/' },
-        traits: ['title', 'slug', 'body', ...(profile.images ? ['summary', 'image'] : [])],
+        traits: ['title', 'slug', 'body', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['schedule'] : [])],
         bindings: ['list', 'detail', 'navigation', ...(profile.cms ? ['cms-admin'] : [])],
       }],
     } } : {}),
@@ -132,6 +134,7 @@ async function consume(root, cli, profile) {
   if (profile.content) {
     const traits = await readFile(join(core, 'dist', 'contracts', 'traits.js'), 'utf8');
     assert(traits.includes('titleTraitSchema') && traits.includes('slugTraitSchema'));
+    if (profile.schedule) assert(traits.includes('scheduleTraitSchema'));
   }
   if (profile.cms) {
     const cms = await installedPackage(target, '@easy-web/cms-adapters', '1.9.0');
@@ -152,6 +155,12 @@ async function consume(root, cli, profile) {
     assert(list.includes('href="/bikes/example/"'));
     assert(detail.includes('Ersetze diesen Beispielinhalt'));
     assert(detail.includes('https://replace-with-your-domain.example/bikes/example/'));
+    if (profile.schedule) {
+      for (const page of [list, detail]) {
+        assert(page.includes('<time datetime="2030-06-15">'), 'Start date is rendered');
+        assert(page.includes('<time datetime="2030-06-16">'), 'End date is rendered');
+      }
+    }
     for (const page of [home, list, detail]) {
       assert(page.includes('href="/bikes/"'));
       assert.equal(/name="robots" content="noindex, nofollow"/.test(page), profile.noIndex);
@@ -168,7 +177,18 @@ async function consume(root, cli, profile) {
       assert.equal(editor.locale, 'de');
       assert.equal(editor.collections[0].folder, 'src/content/bikes');
       assert.deepEqual(editor.collections[0].fields.map(({ name }) => name),
-        ['title', 'slug', ...(profile.images ? ['summary', 'image'] : []), 'body']);
+        ['title', 'slug', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['startDate', 'endDate'] : []), 'body']);
+      if (profile.schedule) {
+        const fields = editor.collections[0].fields;
+        for (const [name, required] of [['startDate', true], ['endDate', false]]) {
+          const field = fields.find((entry) => entry.name === name);
+          assert.equal(field.widget, 'datetime');
+          assert.equal(field.required, required);
+          assert.equal(field.format, 'YYYY-MM-DD');
+          assert.equal(field.time_format, false);
+          assert.equal(field.picker_utc, true);
+        }
+      }
       assert.equal(editor.public_folder, '/src/assets/images');
       if (profile.images) {
         assert((await output('src', 'assets', 'images', 'content-example.svg')).includes('<svg'));

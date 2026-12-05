@@ -434,6 +434,92 @@ describe('generated-project matrix: real astro check + build on createSite outpu
     }
 });
 
+describe('generated schedules', () => {
+    it('builds localized schedule lists, details and CMS fields without changing ordering', async () => {
+        const composition = {
+            contentLocales: ['de', 'en'],
+            contentTypes: [{
+                id: 'sessions', labels: { de: 'Termine', en: 'Sessions' },
+                routes: { de: '/termine/', en: '/sessions/' },
+                traits: ['title', 'slug', 'body', 'schedule', 'order'],
+                bindings: ['list', 'detail', 'cms-admin'],
+            }, {
+                id: 'notes', labels: { de: 'Notizen', en: 'Notes' },
+                routes: { de: '/notizen/', en: '/notes/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail'],
+            }, {
+                id: 'talks', labels: { de: 'Vorträge', en: 'Talks' },
+                routes: { de: '/vortraege/', en: '/talks/' },
+                traits: ['title', 'slug', 'body', 'schedule'], bindings: ['list', 'detail'],
+                publish: 'missing-date-means-published',
+            }],
+        };
+        const target = join(root, 'site');
+        await createSite(parseCreateConfig({
+            target, composition, recipes: {
+                shell: { defaultLocale: 'de' },
+                cms: { backend: cmsOptions.backend, mediaRoots: cmsOptions.mediaRoots, uiLocale: 'en' },
+            },
+        }));
+        const fixture = await mkdtemp(join(contentPackage, '.matrix-fixture-'));
+        try {
+            for (const entry of await readdir(target)) {
+                if (entry !== '.git') await cp(join(target, entry), join(fixture, entry), { recursive: true });
+            }
+            const dir = join(fixture, 'src', 'content', 'sessions', 'de');
+            await writeFile(join(dir, 'first.md'), '---\ntitle: First\nslug: first\nlocale: de\ntranslationKey: first\nstartDate: 2031-02-03\nendDate: null\norder: -1\n---\n\nBody.\n');
+            await writeFile(join(dir, 'last.md'), '---\ntitle: Last\nslug: last\nlocale: de\ntranslationKey: last\nstartDate: "2020-01-02"\nendDate: ""\norder: 1\n---\n\nBody.\n');
+            const talksDir = join(fixture, 'src', 'content', 'talks', 'en');
+            await writeFile(join(talksDir, 'alpha.md'), '---\ntitle: Alpha\nslug: alpha\nlocale: en\ntranslationKey: alpha\nstartDate: "2099-01-01"\n---\n\nBody.\n');
+            await writeFile(join(talksDir, 'hidden.md'), '---\ntitle: Hidden\nslug: hidden\nlocale: en\ntranslationKey: hidden\nstartDate: "2001-01-01"\npublishDate: "2999-01-01"\n---\n\nBody.\n');
+            vi.stubEnv('TZ', 'America/Los_Angeles');
+            expect(await runAstro('check', fixture)).toContain('0 errors');
+            await runAstro('build', fixture);
+            const list = await readFile(join(fixture, 'dist', 'termine', 'index.html'), 'utf8');
+            expect(list.indexOf('/termine/first/')).toBeLessThan(list.indexOf('/termine/example/'));
+            expect(list.indexOf('/termine/last/')).toBeLessThan(list.indexOf('/termine/example/'));
+            expect(list).toContain('<time datetime="2031-02-03">');
+            expect(list).toContain(new Intl.DateTimeFormat('de', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2031-02-03')));
+            expect(list).toContain('Beginn');
+            const detail = await readFile(join(fixture, 'dist', 'sessions', 'example', 'index.html'), 'utf8');
+            expect(detail).toContain('<time datetime="2030-06-15">');
+            expect(detail).toContain('<time datetime="2030-06-16">');
+            expect(detail).toContain('Start:');
+            expect(detail).toContain(new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2030-06-15')));
+            const talks = await readFile(join(fixture, 'dist', 'talks', 'index.html'), 'utf8');
+            expect(talks.indexOf('/talks/alpha/')).toBeLessThan(talks.indexOf('/talks/example/'));
+            expect(talks).not.toContain('/talks/hidden/');
+            expect(talks).toContain('<time datetime="2099-01-01">');
+            const optionalEnd = await readFile(join(fixture, 'dist', 'termine', 'first', 'index.html'), 'utf8');
+            expect(optionalEnd).not.toContain('Ende:');
+            const notes = await readFile(join(fixture, 'dist', 'notizen', 'example', 'index.html'), 'utf8');
+            expect(notes).not.toContain('<time ');
+            const admin = await readFile(join(fixture, 'dist', 'admin', 'index.html'), 'utf8');
+            const match = admin.match(/window\.initCMS\(\{ config: ([\s\S]*?) \}\);/);
+            if (!match) throw new Error('Missing built Decap configuration');
+            const editor = JSON.parse(match[1]);
+            for (const collection of editor.collections) {
+                expect(collection.fields).toEqual(expect.arrayContaining([
+                    expect.objectContaining({ name: 'startDate', required: true, format: 'YYYY-MM-DD', time_format: false, picker_utc: true }),
+                    expect.objectContaining({ name: 'endDate', required: false, format: 'YYYY-MM-DD', time_format: false, picker_utc: true }),
+                ]));
+            }
+            const invalid = join(dir, 'invalid.md');
+            for (const [frontmatter, error] of [
+                ['', /startDate/],
+                ['startDate: "2030-02-30"\n', /startDate/],
+                ['startDate: "2030-01-01"\nendDate: "2029-12-31"\n', /End date must not precede start date/],
+                ['startDate: "2030-01-01T10:00:00Z"\n', /startDate/],
+            ] as const) {
+                await writeFile(invalid, `---\ntitle: Invalid\nslug: invalid\nlocale: de\ntranslationKey: invalid\n${frontmatter}---\n\nBody.\n`);
+                await expect(runAstro('build', fixture)).rejects.toThrow(error);
+            }
+        } finally {
+            await rm(fixture, { recursive: true, force: true });
+        }
+    }, 300_000);
+});
+
 describe('generated publication gating', () => {
     it('filters lists, routes, translations and sitemap independently per type', async () => {
         const composition = {
