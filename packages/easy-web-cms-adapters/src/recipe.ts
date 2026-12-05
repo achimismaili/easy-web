@@ -62,7 +62,7 @@ function runtimeDefinitions(options: CmsMediaRecipeOptions) {
       ...(contentType.publish ? { publish: contentType.publish } : {}),
       mediaFolder,
       publicFolder,
-      fields: fieldsForTraits(traits, { uiLocale: options.uiLocale, mediaFolder, publicFolder }),
+      fields: fieldsForTraits(traits, { uiLocale: options.uiLocale, mediaFolder, publicFolder, optionalImage: contentType.imageOptional }),
     });
   });
 }
@@ -103,7 +103,7 @@ function definitionsSource(composition: ContentComposition, mediaFolder: string,
       + `  name: ${JSON.stringify(contentType.id)}, label: ${JSON.stringify(label)}, folder: ${JSON.stringify(`src/content/${contentType.id}`)},\n`
       + `  format: 'md', slug: '{{slug}}', locales: contentLocales,\n`
       + (contentType.publish ? `  publish: ${JSON.stringify(contentType.publish)},\n` : '')
-      + `  mediaFolder, publicFolder, fields: fieldsForTraits(${JSON.stringify(traits)}, { uiLocale: ${JSON.stringify(uiLocale)}, mediaFolder, publicFolder }),\n});`;
+      + `  mediaFolder, publicFolder, fields: fieldsForTraits(${JSON.stringify(traits)}, { uiLocale: ${JSON.stringify(uiLocale)}, mediaFolder, publicFolder${contentType.imageOptional ? ', optionalImage: true' : ''} }),\n});`;
   });
   return `import { defineContentType, fieldsForTraits } from '@easy-web/cms-adapters';\n\n`
     + `export const contentLocales = ${JSON.stringify(composition.contentLocales)} as const;\n`
@@ -144,7 +144,9 @@ export const cmsMediaRecipe = {
   validators: [],
   generate: ({ options }) => {
     const parsed = cmsMediaRecipeOptionsSchema.parse(options);
-    const cmsRuntimeRange = parsed.composition.contentTypes.some((type) => type.publish)
+    const cmsRuntimeRange = parsed.composition.contentTypes.some((type) => type.imageOptional)
+      ? '^1.14.0'
+      : parsed.composition.contentTypes.some((type) => type.publish)
       ? '^1.11.0'
       : parsed.composition.contentTypes.some((type) => type.traits.includes('order'))
       ? cmsMediaOrderRuntimeRange

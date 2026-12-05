@@ -75,6 +75,19 @@ segments and must not overlap another collection's list/detail routes. Other
 traits and bindings, other multilingual combinations, and combining top-level
 composition with application auth are rejected. CMS is opt-in as described below.
 
+### Make cover images optional
+
+The `image` trait requires a cover by default. Add `"imageOptional": true` to
+that content type to allow missing covers. Missing, null, empty string or empty
+list values render without a cover in lists and details. A present image needs
+a local Astro source and non-blank alt text. Hand-authored content may use an
+`{ src, alt }` object; the CMS field stores zero or one object in a list, as does
+the synthetic example. Gallery photos never supply a fallback cover.
+
+Content-only sites retain the core `^1.6.0` minimum unless another option
+requires more. CMS sites with this option require core and CMS adapters
+`^1.14.0`, the first family release with the updated editor helper.
+
 ### Add photos
 
 Add `"photos"` to a type's traits for a static, uncropped grid after the detail

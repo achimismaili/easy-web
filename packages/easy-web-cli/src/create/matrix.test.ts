@@ -225,6 +225,65 @@ describe('generated-project matrix: real astro check + build on createSite outpu
     const editorOptions = {
         backend: cmsOptions.backend, mediaRoots: ['src/assets/images'], uiLocale: 'en',
     };
+
+    it('renders optional covers safely and accepts both markdown and CMS image shapes', async () => {
+        const target = join(root, 'optional-images');
+        const composition = {
+            contentLocales: ['en'],
+            contentTypes: [{
+                id: 'entries', labels: { en: 'Entries' }, routes: { en: '/entries/' },
+                traits: ['title', 'slug', 'image', 'photos', 'body'], imageOptional: true,
+                bindings: ['list', 'detail', 'cms-admin'],
+            }],
+        };
+        await createSite(parseCreateConfig({ target, composition, recipes: { cms: editorOptions } }), undefined, { install: false });
+        const fixture = await mkdtemp(join(contentPackage, '.matrix-fixture-'));
+        try {
+            for (const entry of await readdir(target)) {
+                if (entry !== '.git') await cp(join(target, entry), join(fixture, entry), { recursive: true });
+            }
+            const folder = join(fixture, 'src', 'content', 'entries');
+            const document = (slug: string, image: unknown, photos?: unknown) =>
+                `---\n${JSON.stringify({ title: slug, slug, ...(image === undefined ? {} : { image }), ...(photos === undefined ? {} : { photos }) })}\n---\n\nSynthetic content.\n`;
+            const cover = { src: '../../assets/images/content-example.svg', alt: 'Synthetic cover' };
+            const photo = { src: cover.src, alt: 'Gallery only' };
+            for (const [slug, image, photos] of [
+                ['missing', undefined, [photo]], ['empty', [], undefined], ['cleared', null, undefined],
+                ['object', cover, undefined], ['editor', [cover], undefined],
+            ] as const) {
+                await writeFile(join(folder, `${slug}.md`), document(slug, image, photos));
+            }
+            expect(await runAstro('check', fixture)).toContain('0 errors');
+            await runAstro('build', fixture);
+            const list = await readFile(join(fixture, 'dist', 'entries', 'index.html'), 'utf8');
+            expect(list).toContain('alt="Synthetic cover"');
+            expect(list).not.toContain('alt="Gallery only"');
+            const missing = await readFile(join(fixture, 'dist', 'entries', 'missing', 'index.html'), 'utf8');
+            expect(missing).toContain('alt="Gallery only"');
+            expect(missing).not.toContain('og:image');
+            for (const slug of ['empty', 'cleared']) {
+                const detail = await readFile(join(fixture, 'dist', 'entries', slug, 'index.html'), 'utf8');
+                expect(detail).not.toContain('<img');
+                expect(detail).not.toContain('og:image');
+            }
+            for (const slug of ['object', 'editor']) {
+                expect(await readFile(join(fixture, 'dist', 'entries', slug, 'index.html'), 'utf8')).toContain('alt="Synthetic cover"');
+            }
+            const admin = await readFile(join(fixture, 'dist', 'admin', 'index.html'), 'utf8');
+            const match = admin.match(/window\.initCMS\(\{ config: ([\s\S]*?) \}\);/);
+            if (!match) throw new Error('Missing built Decap configuration');
+            const image = JSON.parse(match[1]).collections[0].fields.find((field: { name: string }) => field.name === 'image');
+            expect(image).toMatchObject({ widget: 'list', required: false, max: 1 });
+            expect(image.fields.find((field: { name: string }) => field.name === 'alt').required).toBe(true);
+            const invalid = join(folder, 'invalid.md');
+            for (const value of [[{ src: cover.src }], [{ ...cover, alt: ' ' }], [cover, cover]]) {
+                await writeFile(invalid, document('invalid', value));
+                await expect(runAstro('build', fixture)).rejects.toThrow(/image|alt/i);
+            }
+        } finally {
+            await rm(fixture, { recursive: true, force: true });
+        }
+    }, 120_000);
     const realProfiles: readonly { readonly name: string; readonly recipes: Record<string, unknown>; readonly auth: boolean; readonly composition?: unknown; readonly noIndex?: boolean; readonly locale?: string; readonly cms?: boolean; readonly bilingual?: boolean; readonly basePath?: string }[] = [
         { name: 'minimal (shell only)', recipes: { shell: { siteName: 'Matrix Site' } }, auth: false },
         { name: 'shell + auth', recipes: { shell: { siteName: 'Matrix Site' }, auth: {} }, auth: true },

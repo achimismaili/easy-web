@@ -70,7 +70,10 @@ function collectionSchema(type: ContentTypeDefinition, locales: readonly string[
     const shapes = ['...titleTraitSchema.unwrap().shape', '...slugTraitSchema.unwrap().shape'];
     if (type.traits.includes('summary')) shapes.push('...summaryTraitSchema.unwrap().shape');
     if (type.traits.includes('image')) {
-        shapes.push('image: imageTraitSchema.unwrap().shape.image.unwrap().extend({ src: image() })');
+        const image = `imageTraitSchema.unwrap().shape.image.unwrap().extend({ src: image()${type.imageOptional ? ", alt: z.string().min(1).regex(/\\S/)" : ''} })`;
+        shapes.push(type.imageOptional
+            ? `image: z.preprocess((value) => value === '' || value === null ? undefined : value, z.union([${image}, z.array(${image}).max(1).transform((entries) => entries[0])]).optional())`
+            : `image: ${image}`);
     }
     if (type.traits.includes('photos')) {
         shapes.push("photos: z.preprocess((value) => value == null ? [] : value, z.array(photosTraitSchema.unwrap().shape.photos.unwrap().element.unwrap().extend({ src: image(), alt: z.string().min(1).regex(/\\S/) })))");
@@ -94,7 +97,7 @@ function adapterSource(type: ContentTypeDefinition, index: number, locales: read
         'HasTitle',
         'HasSlug',
         ...(type.traits.includes('summary') ? ['HasSummary'] : []),
-        ...(type.traits.includes('image') ? ['HasImage'] : []),
+        ...(type.traits.includes('image') ? [type.imageOptional ? "Pick<Item, 'image'>" : 'HasImage'] : []),
         ...(type.traits.includes('photos') ? ['HasPhotos'] : []),
         ...(type.traits.includes('order') ? ['HasOptionalOrder'] : []),
         ...(type.traits.includes('schedule') ? ['HasSchedule'] : []),
@@ -103,7 +106,7 @@ function adapterSource(type: ContentTypeDefinition, index: number, locales: read
     const defaultLocale = locales[0]!;
     const localized = locales.length > 1;
     return `import type { CollectionEntry } from 'astro:content';
-import { assertImplements, type Item, type Linkable, ${contracts.map((name) => `type ${name}`).join(', ')} } from '@easy-web/core/contracts';
+import { assertImplements, type Item, type Linkable, ${contracts.filter((name) => !name.startsWith('Pick<')).map((name) => `type ${name}`).join(', ')} } from '@easy-web/core/contracts';
 import { composition } from '../../content/definitions';
 
 type Entry = CollectionEntry<${JSON.stringify(type.id)}>;
@@ -337,24 +340,18 @@ const labels = new Intl.Locale(locale).language === 'de' ? { start: 'Beginn', en
         files.push({ path: `src/lib/content/${type.id}.ts`, content: adapterSource(type, index, locales) });
         for (const locale of locales) {
             const isGerman = locale === 'de';
+            const image = {
+                src: posix.relative(`src/content/${type.id}${localized ? `/${locale}` : ''}`, exampleImage),
+                alt: isGerman ? 'Kreis auf dunklem Hintergrund' : 'Circle on a dark background',
+            };
             const data = {
                 title: `${type.labels[locale]} - ${isGerman ? 'Beispiel' : 'Example'}`,
                 slug: 'example',
                 ...(localized ? { locale, translationKey: 'example' } : {}),
                 ...(type.traits.includes('schedule') ? { startDate: '2030-06-15', endDate: '2030-06-16' } : {}),
                 ...(type.traits.includes('summary') ? { summary: isGerman ? 'Generierter Beispielinhalt.' : 'Generated example content.' } : {}),
-                ...(type.traits.includes('image') ? {
-                    image: {
-                        src: posix.relative(`src/content/${type.id}${localized ? `/${locale}` : ''}`, exampleImage),
-                        alt: isGerman ? 'Kreis auf dunklem Hintergrund' : 'Circle on a dark background',
-                    },
-                } : {}),
-                ...(type.traits.includes('photos') ? {
-                    photos: [{
-                        src: posix.relative(`src/content/${type.id}${localized ? `/${locale}` : ''}`, exampleImage),
-                        alt: isGerman ? 'Kreis auf dunklem Hintergrund' : 'Circle on a dark background',
-                    }],
-                } : {}),
+                ...(type.traits.includes('image') ? { image: type.imageOptional ? [image] : image } : {}),
+                ...(type.traits.includes('photos') ? { photos: [image] } : {}),
             };
             const contentFolder = `src/content/${type.id}${localized ? `/${locale}` : ''}`;
             const body = isGerman ? 'Ersetze diesen Beispielinhalt vor der Veroeffentlichung.' : 'Replace this example content before production.';

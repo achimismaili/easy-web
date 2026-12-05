@@ -3,7 +3,7 @@ import { field } from './fields.js';
 import type { UiOptions } from './field-sets.js';
 import type { FieldDef, Folders } from './types.js';
 
-export type TraitFieldOptions = UiOptions & Folders;
+export type TraitFieldOptions = UiOptions & Folders & { readonly optionalImage?: boolean };
 
 function labels(options: TraitFieldOptions) {
     const en = options.uiLocale === 'en';
@@ -41,7 +41,7 @@ function fieldsForTrait(trait: ContentTrait, options: TraitFieldOptions): readon
         case 'body':
             return [field.body({ label: label.body })];
         case 'image':
-            return [field.image('image', { label: label.image, alt: 'required', ...options })];
+            return [field.image('image', { label: label.image, alt: 'required', ...options, required: !options.optionalImage })];
         case 'photos':
             return [field.images('photos', { label: label.photos, ...options })];
         case 'order':

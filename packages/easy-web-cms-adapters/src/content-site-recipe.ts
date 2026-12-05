@@ -10,7 +10,9 @@ const cmsOrderedContentRuntimeRange = '^1.10.0';
 export function createCmsContentSiteRecipes(rawComposition: unknown, rawOptions: unknown) {
   const composition = generatedContentCompositionSchema.parse(rawComposition);
   const options = cmsSiteOptionsSchema.parse(rawOptions);
-  const runtimeRange = composition.contentTypes.some((type) => type.publish)
+  const runtimeRange = composition.contentTypes.some((type) => type.imageOptional)
+    ? '^1.14.0'
+    : composition.contentTypes.some((type) => type.publish)
     ? '^1.11.0'
     : composition.contentLocales.length > 1 || composition.contentTypes.some((type) => type.traits.includes('order'))
     ? cmsOrderedContentRuntimeRange

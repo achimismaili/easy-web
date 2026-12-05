@@ -73,6 +73,20 @@ combining this composition with application auth fail as invalid input, before
 target files are created. Existing single-locale and shell-only/auth behavior
 remains unchanged.
 
+### Make cover images optional
+
+The `image` trait normally requires a cover on every entry. To allow entries
+without one, add `"imageOptional": true` to that content type alongside the
+`image` trait. A missing, null, empty string or empty list produces no cover.
+Hand-authored content can use an `{ src, alt }` object; the optional CMS field
+stores zero or one such object in a list. A present image requires a local Astro
+image and non-blank alt text. Lists and details omit missing covers; photos never
+become a fallback cover. The generated example uses the CMS-compatible list form.
+
+Content-only sites retain the core `^1.6.0` floor (or the higher floor required
+by other options). With CMS, this option requires core and CMS adapters
+`^1.14.0`, the first family release containing the updated editor helper.
+
 ### Add photos to a content type
 
 Add `"photos"` to a type's traits to render its photos as a static, uncropped
