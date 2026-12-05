@@ -1,5 +1,15 @@
 # @easy-web/cli
 
+## 0.3.1
+
+### Patch Changes
+
+- 2897d5d: Add opt-in per-content-type publication gating to generated content sites.
+- Updated dependencies [2897d5d]
+  - @easy-web/core@1.11.0
+  - @easy-web/cms-adapters@1.11.0
+  - @easy-web/auth@1.11.0
+
 ## 0.3.0
 
 ### Minor Changes
