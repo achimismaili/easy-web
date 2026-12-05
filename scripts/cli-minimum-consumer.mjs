@@ -86,6 +86,7 @@ const profiles = [
   { name: 'shell', core: '1.5.0', noIndex: false },
   { name: 'content-basic', core: '1.6.0', content: true, noIndex: false },
   { name: 'content-images', core: '1.6.0', content: true, images: true, noIndex: true },
+  { name: 'content-optional-images', core: '1.6.0', content: true, images: true, optionalImages: true, noIndex: false },
   { name: 'content-schedule', core: '1.6.0', content: true, schedule: true, noIndex: false },
   { name: 'cms-basic', core: '1.9.0', content: true, cms: true, noIndex: false },
   { name: 'cms-images', core: '1.9.0', content: true, cms: true, images: true, noIndex: true },
@@ -104,6 +105,7 @@ async function consume(root, cli, profile) {
       contentTypes: [{
         id: 'bikes', primary: true, labels: { de: 'Motorcycles' }, routes: { de: '/bikes/' },
         traits: ['title', 'slug', 'body', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['schedule'] : []), ...(profile.photos ? ['photos'] : [])],
+        ...(profile.optionalImages ? { imageOptional: true } : {}),
         bindings: ['list', 'detail', 'navigation', ...(profile.cms ? ['cms-admin'] : [])],
       }],
     } } : {}),
@@ -144,6 +146,11 @@ async function consume(root, cli, profile) {
     data.photos.push({ src: data.photos[0].src, alt: 'Second synthetic photo' });
     await writeFile(entry, `---\n${JSON.stringify(data, null, 2)}${markdown.slice(end)}`);
   }
+  if (profile.optionalImages) {
+    const folder = join(target, 'src', 'content', 'bikes');
+    await writeFile(join(folder, 'missing.md'), '---\ntitle: Missing\nslug: missing\nsummary: No cover\n---\n\nNo image.\n');
+    await writeFile(join(folder, 'editor.md'), '---\ntitle: Editor\nslug: editor\nsummary: Editor cover\nimage:\n  - src: ../../assets/content-example.svg\n    alt: Editor cover\n---\n\nEditor image.\n');
+  }
   await install(target);
   const core = await installedPackage(target, '@easy-web/core', profile.core);
   if (profile.content) {
@@ -182,6 +189,12 @@ async function consume(root, cli, profile) {
       assert.equal(/name="robots" content="noindex, nofollow"/.test(page), profile.noIndex);
     }
     if (profile.images) assert.match(detail, /src="\/_astro\/content-example[^"]*\.svg"/);
+    if (profile.optionalImages) {
+      const missing = await output('bikes', 'missing', 'index.html');
+      assert(!missing.includes('<img') && !missing.includes('og:image'));
+      assert((await output('bikes', 'editor', 'index.html')).includes('alt="Editor cover"'));
+      assert(list.includes('href="/bikes/missing/"'));
+    }
     if (profile.photos) {
       assert.match(detail, /src="\/_astro\/content-example[^"]*\.svg"/);
       assert(detail.includes('alt="Kreis auf dunklem Hintergrund"'));
@@ -312,6 +325,48 @@ async function installPackedFeatureConsumer(target, manifest, archives, versions
     await realpath(join(core, 'dist', 'contracts', 'index.js')),
     'CMS must resolve the same packed core as the generated site');
   return core;
+}
+
+async function consumeOptionalImagesWithCms(root, cli, archives, versions) {
+  const config = {
+    target: join(root, 'optional-images-cms'),
+    recipes: {
+      shell: { siteName: 'Synthetic catalogue', defaultLocale: 'en' },
+      cms: { backend, mediaRoots: ['src/assets/images'], uiLocale: 'en' },
+    },
+    composition: {
+      contentLocales: ['en'],
+      contentTypes: [{
+        id: 'entries', labels: { en: 'Entries' }, routes: { en: '/entries/' },
+        traits: ['title', 'slug', 'image', 'body'], imageOptional: true,
+        bindings: ['list', 'detail', 'cms-admin'],
+      }],
+    },
+  };
+  const configPath = join(root, 'optional-images-cms.json');
+  await writeJson(configPath, config);
+  const result = JSON.parse(await run(root, process.execPath, [cli, 'create', '--config', configPath, '--no-install', '--json']));
+  const target = result.target;
+  const manifest = await readJson(join(target, 'package.json'));
+  assert.equal(manifest.dependencies['@easy-web/core'], '^1.14.0');
+  assert.equal(manifest.dependencies['@easy-web/cms-adapters'], '^1.14.0');
+  await writeFile(join(target, 'src', 'content', 'entries', 'missing.md'),
+    '---\ntitle: Missing\nslug: missing\n---\n\nNo image.\n');
+  // The new floor is not published yet; exercise the current packed implementation, not a registry claim.
+  await installPackedFeatureConsumer(target, manifest, archives, versions);
+  const check = await run(target, process.execPath, [pnpm, 'typecheck']);
+  assert(check.includes('0 errors'), check);
+  await run(target, process.execPath, [pnpm, 'build']);
+  const missing = await readFile(join(target, 'dist', 'entries', 'missing', 'index.html'), 'utf8');
+  assert(!missing.includes('<img') && !missing.includes('og:image'));
+  const admin = await readFile(join(target, 'dist', 'admin', 'index.html'), 'utf8');
+  const match = admin.match(/window\.initCMS\(\{ config: ([\s\S]*?) \}\);/);
+  assert(match, 'Built CMS configuration is required');
+  const image = JSON.parse(match[1]).collections[0].fields.find((field) => field.name === 'image');
+  assert.equal(image.widget, 'list');
+  assert.equal(image.max, 1);
+  assert.equal(image.fields.find((field) => field.name === 'alt').required, true);
+  process.stdout.write(`optional-images-cms: packed local core/CMS ${versions['@easy-web/core']}; future 1.14.0 registry floor not yet available\n`);
 }
 
 async function consumeOrderedContent(root, cli, archives, versions) {
@@ -500,6 +555,7 @@ try {
   const { cli, tool, archives, versions } = await generator(root);
   for (const profile of profiles) await consume(root, cli, profile);
   await consumeMediaRecipe(root, tool);
+  await consumeOptionalImagesWithCms(root, cli, archives, versions);
   await consumeOrderedContent(root, cli, archives, versions);
   await consumeBilingualOrderedContent(root, cli, archives, versions);
 } finally {

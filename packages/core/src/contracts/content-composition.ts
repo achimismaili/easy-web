@@ -43,6 +43,7 @@ const contentTypeBaseShape = {
   routes: localizedRoutesSchema,
   bindings: selectedBindingsSchema,
   publish: z.enum(['missing-date-means-published', 'missing-date-means-draft']).optional(),
+  imageOptional: z.literal(true).optional(),
 };
 
 const moneyContentTypeSchema = z.object({
@@ -138,6 +139,20 @@ function validateBindings(
   context: z.RefinementCtx,
 ): void {
   const selected = new Set(contentType.traits);
+  if (contentType.imageOptional && !selected.has('image')) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [...path, 'imageOptional'],
+      message: 'imageOptional requires the image trait',
+    });
+  }
+  if (contentType.imageOptional && contentType.bindings.includes('homepage')) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [...path, 'imageOptional'],
+      message: 'The homepage binding requires an image on every entry',
+    });
+  }
   if (contentType.publish && selected.has('publication')) {
     context.addIssue({
       code: z.ZodIssueCode.custom,

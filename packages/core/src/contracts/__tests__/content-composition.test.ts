@@ -49,6 +49,13 @@ const genericTypes = [
 ] as const;
 
 describe('content composition contracts', () => {
+  it('only permits optional images for image-bearing types without a required-image homepage', () => {
+    const type = genericTypes[2].definition;
+    expect(contentCompositionSchema.safeParse({ ...localization, contentTypes: [{ ...type, imageOptional: true }] }).success).toBe(true);
+    expect(contentCompositionSchema.safeParse({ ...localization, contentTypes: [{ ...type, imageOptional: true, traits: ['title', 'slug'] }] }).success).toBe(false);
+    expect(contentCompositionSchema.safeParse({ ...localization, contentTypes: [{ ...genericTypes[0].definition, imageOptional: true }] }).success).toBe(false);
+  });
+
   it.each(genericTypes)('accepts a valid $name', ({ definition }) => {
     // Given / When
     const result = contentCompositionSchema.safeParse({ ...localization, contentTypes: [definition] });

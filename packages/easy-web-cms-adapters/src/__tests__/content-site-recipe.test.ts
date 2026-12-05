@@ -162,6 +162,25 @@ describe('CMS content-site recipes', () => {
     expect(entries.fields.some(({ name }) => name === 'locale' || name === 'translationKey')).toBe(false);
   });
 
+  it('uses the optional descriptive image field only for opted-in types and declares its runtime floor', async () => {
+    const optional = {
+      ...composition,
+      contentTypes: [{ ...composition.contentTypes[0]!, imageOptional: true }],
+    };
+    const config = buildContentCompositionDecapConfig(optional, options);
+    const collection = config.collections[0];
+    if (!collection || !('folder' in collection)) throw new Error('Missing folder collection');
+    expect(collection.fields.find(({ name }) => name === 'image')).toMatchObject({
+      widget: 'list', required: false, min: 0, max: 1,
+      fields: [{ name: 'src', required: true }, { name: 'alt', required: true }],
+    });
+    const { cms } = createCmsContentSiteRecipes(optional, options);
+    const output = await cms.generate({ options: {}, capabilities: [], contributions: [] });
+    const manifest = JSON.parse(String(output.files.find(({ path }) => path === 'package.json')?.content));
+    expect(manifest.dependencies['@easy-web/core']).toBe('^1.14.0');
+    expect(manifest.dependencies['@easy-web/cms-adapters']).toBe('^1.14.0');
+  });
+
   it('exposes an optional, unbounded integer order field in CMS forms', () => {
     const ordered = {
       ...composition,

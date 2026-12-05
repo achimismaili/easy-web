@@ -105,4 +105,24 @@ describe('CMS media recipe fixture', () => {
     expect(manifest.dependencies['@easy-web/core']).toBe('^1.6.0');
     expect(manifest.dependencies['@easy-web/cms-adapters']).toBe('^1.10.0');
   });
+
+  it('generates the optional image field and runtime floor for standalone media', async () => {
+    const output = await cmsMediaRecipe.generate({ options: {
+      composition: {
+        contentLocales: ['en'],
+        contentTypes: [{
+          id: 'entries', labels: { en: 'Entries' }, routes: { en: '/entries/' },
+          bindings: ['list', 'detail', 'cms-admin'], traits: ['title', 'slug', 'body', 'image'],
+          imageOptional: true,
+        }],
+      },
+      backend: { repo: 'org/project/repo', tenantId: 'TENANT', appId: 'APP' },
+      mediaRoots: ['src/assets/images'], uiLocale: 'en',
+    }, capabilities: [], contributions: [] });
+    const file = (name: string) => String(output.files.find(({ path }) => path === name)?.content);
+    expect(file('src/content/definitions.ts')).toContain('optionalImage: true');
+    const image = JSON.parse(file('public/admin/config.yml')).collections[0].fields.find((field: { name: string }) => field.name === 'image');
+    expect(image).toMatchObject({ widget: 'list', required: false, max: 1 });
+    expect(JSON.parse(file('package.json')).dependencies['@easy-web/cms-adapters']).toBe('^1.14.0');
+  });
 });
