@@ -88,9 +88,12 @@ const profiles = [
   { name: 'content-images', core: '1.6.0', content: true, images: true, noIndex: true },
   { name: 'content-optional-images', core: '1.6.0', content: true, images: true, optionalImages: true, noIndex: false },
   { name: 'content-schedule', core: '1.6.0', content: true, schedule: true, noIndex: false },
+  { name: 'content-schedule-order', core: '1.6.0', content: true, schedule: true, scheduleOrder: true, noIndex: false },
   { name: 'cms-basic', core: '1.9.0', content: true, cms: true, noIndex: false },
   { name: 'cms-images', core: '1.9.0', content: true, cms: true, images: true, noIndex: true },
   { name: 'cms-schedule', core: '1.9.0', content: true, cms: true, schedule: true, noIndex: false },
+  { name: 'cms-schedule-order', core: '1.9.0', content: true, cms: true, schedule: true, scheduleOrder: true, noIndex: false },
+  { name: 'cms-schedule-numeric-order', core: '1.10.0', cmsVersion: '1.10.0', content: true, cms: true, schedule: true, scheduleOrder: true, numericOrder: true, noIndex: false },
 ];
 
 async function consume(root, cli, profile) {
@@ -104,8 +107,9 @@ async function consume(root, cli, profile) {
       contentLocales: ['de'],
       contentTypes: [{
         id: 'bikes', primary: true, labels: { de: 'Motorcycles' }, routes: { de: '/bikes/' },
-        traits: ['title', 'slug', 'body', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['schedule'] : []), ...(profile.photos ? ['photos'] : [])],
+        traits: ['title', 'slug', 'body', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['schedule'] : []), ...(profile.photos ? ['photos'] : []), ...(profile.numericOrder ? ['order'] : [])],
         ...(profile.optionalImages ? { imageOptional: true } : {}),
+        ...(profile.scheduleOrder ? { listOrder: 'schedule-start' } : {}),
         bindings: ['list', 'detail', 'navigation', ...(profile.cms ? ['cms-admin'] : [])],
       }],
     } } : {}),
@@ -118,14 +122,14 @@ async function consume(root, cli, profile) {
   const manifestPath = join(target, 'package.json');
   const manifest = await readJson(manifestPath);
   assert.equal(manifest.dependencies['@easy-web/core'], `^${profile.core}`);
-  assert.equal(manifest.dependencies['@easy-web/cms-adapters'], profile.cms ? '^1.9.0' : undefined);
+  assert.equal(manifest.dependencies['@easy-web/cms-adapters'], profile.cms ? `^${profile.cmsVersion ?? '1.9.0'}` : undefined);
   assert.equal(manifest.dependencies.sharp, profile.images || profile.photos || profile.cms ? '^0.35.0' : undefined);
   assert.equal(manifest.pnpm, undefined, 'Generated sites must not bypass dependency policies');
   const workspace = await readFile(join(target, 'pnpm-workspace.yaml'), 'utf8');
   assert.equal(workspace, 'allowBuilds:\n  esbuild: true\n  sharp: true\n');
   // Pin only first-party runtime floors for this test; normal generation retains caret ranges.
   manifest.dependencies['@easy-web/core'] = profile.core;
-  if (profile.cms) manifest.dependencies['@easy-web/cms-adapters'] = '1.9.0';
+  if (profile.cms) manifest.dependencies['@easy-web/cms-adapters'] = profile.cmsVersion ?? '1.9.0';
   await writeJson(manifestPath, manifest);
   if (profile.cms && profile.images) {
     const entryPath = join(target, 'src', 'content', 'bikes', 'example.md');
@@ -151,6 +155,11 @@ async function consume(root, cli, profile) {
     await writeFile(join(folder, 'missing.md'), '---\ntitle: Missing\nslug: missing\nsummary: No cover\n---\n\nNo image.\n');
     await writeFile(join(folder, 'editor.md'), '---\ntitle: Editor\nslug: editor\nsummary: Editor cover\nimage:\n  - src: ../../assets/content-example.svg\n    alt: Editor cover\n---\n\nEditor image.\n');
   }
+  if (profile.scheduleOrder) {
+    const folder = join(target, 'src', 'content', 'bikes');
+    await writeFile(join(folder, 'z-early.md'), '---\ntitle: Early\nslug: z-early\nstartDate: "2020-01-01"\n---\n\nEarly.\n');
+    await writeFile(join(folder, 'a-late.md'), `---\ntitle: Late\nslug: a-late\nstartDate: "2040-01-01"\n${profile.numericOrder ? 'order: 0\n' : ''}---\n\nLate.\n`);
+  }
   await install(target);
   const core = await installedPackage(target, '@easy-web/core', profile.core);
   if (profile.content) {
@@ -160,7 +169,7 @@ async function consume(root, cli, profile) {
     if (profile.photos) assert(traits.includes('photosTraitSchema'));
   }
   if (profile.cms) {
-    const cms = await installedPackage(target, '@easy-web/cms-adapters', '1.9.0');
+    const cms = await installedPackage(target, '@easy-web/cms-adapters', profile.cmsVersion ?? '1.9.0');
     assert((await readFile(join(cms, 'dist', 'index.js'), 'utf8')).includes('buildContentCompositionDecapConfig'));
   }
   const check = await run(target, process.execPath, [pnpm, 'typecheck']);
@@ -176,6 +185,12 @@ async function consume(root, cli, profile) {
     const list = await output('bikes', 'index.html');
     const detail = await output('bikes', 'example', 'index.html');
     assert(list.includes('href="/bikes/example/"'));
+    if (profile.scheduleOrder) {
+      const positions = (profile.numericOrder ? ['a-late', 'z-early', 'example'] : ['z-early', 'example', 'a-late'])
+        .map((slug) => list.indexOf(`href="/bikes/${slug}/"`));
+      assert(positions.every((position) => position >= 0));
+      assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+    }
     assert(detail.includes('Ersetze diesen Beispielinhalt'));
     assert(detail.includes('https://replace-with-your-domain.example/bikes/example/'));
     if (profile.schedule) {
@@ -216,7 +231,7 @@ async function consume(root, cli, profile) {
       assert.equal(editor.locale, 'de');
       assert.equal(editor.collections[0].folder, 'src/content/bikes');
       assert.deepEqual(editor.collections[0].fields.map(({ name }) => name),
-        ['title', 'slug', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['startDate', 'endDate'] : []), ...(profile.photos ? ['photos'] : []), 'body']);
+        ['title', 'slug', ...(profile.images ? ['summary', 'image'] : []), ...(profile.schedule ? ['startDate', 'endDate'] : []), ...(profile.photos ? ['photos'] : []), ...(profile.numericOrder ? ['order'] : []), 'body']);
       if (profile.photos) {
         const photos = editor.collections[0].fields.find(({ name }) => name === 'photos');
         assert.equal(photos.widget, 'list');
@@ -250,7 +265,7 @@ async function consume(root, cli, profile) {
       '---\ntitle: Invalid\nslug: invalid\nphotos:\n  - src: ../../assets/images/content-example.svg\n    alt: "   "\n---\n\nInvalid photo.\n');
     await assert.rejects(run(target, process.execPath, [pnpm, 'build']), /alt|photos/i);
   }
-  process.stdout.write(`${profile.name}: packed CLI -> registry core ${profile.core}${profile.cms ? ' / CMS 1.9.0' : ''}; typecheck/build and output assertions passed\n`);
+  process.stdout.write(`${profile.name}: packed CLI -> registry core ${profile.core}${profile.cms ? ` / CMS ${profile.cmsVersion ?? '1.9.0'}` : ''}; typecheck/build and output assertions passed\n`);
 }
 
 async function consumeMediaRecipe(root, tool) {

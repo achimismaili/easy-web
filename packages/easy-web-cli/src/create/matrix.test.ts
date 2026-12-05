@@ -494,7 +494,7 @@ describe('generated-project matrix: real astro check + build on createSite outpu
 });
 
 describe('generated schedules', () => {
-    it('builds localized schedule lists, details and CMS fields without changing ordering', async () => {
+    it('builds localized schedule lists with opt-in ordering and unchanged defaults', async () => {
         const composition = {
             contentLocales: ['de', 'en'],
             contentTypes: [{
@@ -509,7 +509,8 @@ describe('generated schedules', () => {
             }, {
                 id: 'talks', labels: { de: 'Vorträge', en: 'Talks' },
                 routes: { de: '/vortraege/', en: '/talks/' },
-                traits: ['title', 'slug', 'body', 'schedule'], bindings: ['list', 'detail'],
+                traits: ['title', 'slug', 'body', 'schedule', 'order'], bindings: ['list', 'detail'],
+                listOrder: 'schedule-start',
                 publish: 'missing-date-means-published',
             }],
         };
@@ -531,6 +532,12 @@ describe('generated schedules', () => {
             const talksDir = join(fixture, 'src', 'content', 'talks', 'en');
             await writeFile(join(talksDir, 'alpha.md'), '---\ntitle: Alpha\nslug: alpha\nlocale: en\ntranslationKey: alpha\nstartDate: "2099-01-01"\n---\n\nBody.\n');
             await writeFile(join(talksDir, 'hidden.md'), '---\ntitle: Hidden\nslug: hidden\nlocale: en\ntranslationKey: hidden\nstartDate: "2001-01-01"\npublishDate: "2999-01-01"\n---\n\nBody.\n');
+            await writeFile(join(talksDir, 'early.md'), '---\ntitle: Early\nslug: early\nlocale: en\ntranslationKey: early\nstartDate: "2020-01-01"\n---\n\nBody.\n');
+            await writeFile(join(talksDir, 'later.md'), '---\ntitle: Later\nslug: later\nlocale: en\ntranslationKey: later\nstartDate: "2020-01-01"\n---\n\nBody.\n');
+            await writeFile(join(talksDir, 'manual.md'), '---\ntitle: Manual\nslug: manual\nlocale: en\ntranslationKey: manual\nstartDate: "2098-01-01"\norder: 0\n---\n\nBody.\n');
+            await writeFile(join(talksDir, 'manual-earlier.md'), '---\ntitle: Manual earlier\nslug: manual-earlier\nlocale: en\ntranslationKey: manual-earlier\nstartDate: "2025-01-01"\norder: 0\n---\n\nBody.\n');
+            const germanTalks = join(fixture, 'src', 'content', 'talks', 'de');
+            await writeFile(join(germanTalks, 'frueh.md'), '---\ntitle: Früh\nslug: frueh\nlocale: de\ntranslationKey: frueh\nstartDate: "2020-01-01"\n---\n\nBody.\n');
             vi.stubEnv('TZ', 'America/Los_Angeles');
             expect(await runAstro('check', fixture)).toContain('0 errors');
             await runAstro('build', fixture);
@@ -546,9 +553,17 @@ describe('generated schedules', () => {
             expect(detail).toContain('Start:');
             expect(detail).toContain(new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2030-06-15')));
             const talks = await readFile(join(fixture, 'dist', 'talks', 'index.html'), 'utf8');
-            expect(talks.indexOf('/talks/alpha/')).toBeLessThan(talks.indexOf('/talks/example/'));
+            const orderedTalks = ['manual-earlier', 'manual', 'early', 'later', 'example', 'alpha'];
+            const positions = orderedTalks.map((slug) => talks.indexOf(`/talks/${slug}/`));
+            expect(positions.every((position) => position >= 0)).toBe(true);
+            expect(positions).toEqual([...positions].sort((a, b) => a - b));
             expect(talks).not.toContain('/talks/hidden/');
+            expect(talks).not.toContain('/talks/frueh/');
             expect(talks).toContain('<time datetime="2099-01-01">');
+            const germanList = await readFile(join(fixture, 'dist', 'vortraege', 'index.html'), 'utf8');
+            expect(germanList.indexOf('/vortraege/frueh/')).toBeGreaterThan(-1);
+            expect(germanList.indexOf('/vortraege/frueh/')).toBeLessThan(germanList.indexOf('/vortraege/example/'));
+            expect(germanList).not.toContain('/vortraege/manual/');
             const optionalEnd = await readFile(join(fixture, 'dist', 'termine', 'first', 'index.html'), 'utf8');
             expect(optionalEnd).not.toContain('Ende:');
             const notes = await readFile(join(fixture, 'dist', 'notizen', 'example', 'index.html'), 'utf8');

@@ -142,10 +142,19 @@ end is omitted. Lists and detail pages format dates in the content locale using
 UTC, with German or English labels, and the optional CMS editor exposes
 date-only UTC fields.
 
-The schedule does not change list ordering or filter entries. It does not support
+The schedule alone does not change list ordering or filter entries. It does not support
 event times, time zones, recurrence or automatic publication; publication gating
 is a separate option. Schedule alone retains the core `^1.6.0` and CMS
 `^1.9.0` runtime floors. The generated example dates are placeholders.
+
+To sort the generated list by start date, set `"listOrder": "schedule-start"`
+on the content type. The list sorts ascending by start day, with locale-aware
+slug and file ID as tie-breaks. Locale and publication filters still apply.
+If the type also selects `order`, entries with an integer order come first in
+ascending numeric order; equal orders and unordered entries then sort by date.
+Setting only some order values moves those entries ahead of all unordered
+entries. Omit `listOrder` to retain existing ordering. Other views can prepare
+their own ordering; this option does not filter or group content.
 
 ### Gate publication by content type
 

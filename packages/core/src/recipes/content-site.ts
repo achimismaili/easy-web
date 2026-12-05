@@ -153,7 +153,20 @@ const alternates = getAlternateLinks({
 const alternateHref = alternates.find(({ hreflang }) => hreflang !== ${JSON.stringify(locale)} && hreflang !== 'x-default')?.href;
 ` : '';
     const localeArgument = localized ? `, ${JSON.stringify(locale)}, sitePrefix` : '';
-    const itemMapping = type.traits.includes('order')
+    const itemMapping = type.listOrder === 'schedule-start'
+        ? `.sort((left, right) => {
+    ${type.traits.includes('order') ? `const leftOrder = left.data.order;
+    const rightOrder = right.data.order;
+    if (leftOrder === undefined && rightOrder !== undefined) return 1;
+    if (leftOrder !== undefined && rightOrder === undefined) return -1;
+    if (leftOrder !== undefined && rightOrder !== undefined && leftOrder !== rightOrder) return leftOrder < rightOrder ? -1 : 1;
+    ` : ''}const dateOrder = left.data.startDate.getTime() - right.data.startDate.getTime();
+    if (dateOrder !== 0) return dateOrder;
+    const slugOrder = left.data.slug.localeCompare(right.data.slug, ${JSON.stringify(locale)});
+    return slugOrder || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+  })
+  ${localized ? `.map((entry) => toItem(entry${localeArgument}))` : '.map(toItem)'}`
+        : type.traits.includes('order')
         ? `.sort((left, right) => compareContentOrder(
     { order: left.data.order, slug: left.data.slug, id: left.id },
     { order: right.data.order, slug: right.data.slug, id: right.id },
@@ -168,7 +181,7 @@ const alternateHref = alternates.find(({ hreflang }) => hreflang !== ${JSON.stri
 import { getCollection } from 'astro:content';
 import Base from '${prefix}layouts/Base.astro';
 import { toItem } from '${prefix}lib/content/${type.id}';
-${type.traits.includes('order') ? "import { compareContentOrder } from '@easy-web/core/contracts';" : ''}
+${type.traits.includes('order') && !type.listOrder ? "import { compareContentOrder } from '@easy-web/core/contracts';" : ''}
 ${type.publish ? "import { isPublished } from '@easy-web/core/contracts';" : ''}
 import Card from '@easy-web/core/components/Card.astro';
 import CardGrid from '@easy-web/core/components/CardGrid.astro';
@@ -295,6 +308,11 @@ function contentFiles(composition: ContentComposition, options: ContentSiteOptio
     const mediaFolder = z.string().regex(/^src\/assets(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/)
         .parse(options.mediaFolder ?? 'src/assets');
     const exampleImage = `${mediaFolder}/content-example.svg`;
+    // Ordering is applied while generating the page, not consumed by older runtime schemas.
+    const runtimeComposition = {
+        ...composition,
+        contentTypes: composition.contentTypes.map(({ listOrder: _listOrder, ...type }) => type),
+    };
     const files: RecipeGeneratedFile[] = [
         { path: 'src/content/definitions.ts', content: `import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
@@ -307,7 +325,7 @@ ${composition.contentTypes.some((type) => type.traits.includes('schedule')) ? `c
 const optionalScheduleDate = z.preprocess((value) => value === '' || value === null ? undefined : value, scheduleDate.optional());
 ` : ''}
 
-export const composition = ${JSON.stringify(composition, null, 2)} as const;
+export const composition = ${JSON.stringify(runtimeComposition, null, 2)} as const;
 
 export const collections = {
   ${composition.contentTypes.map((type) => collectionSchema(type, locales)).join(',\n  ')},
