@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.15.0
+
+### Minor Changes
+
+- 6a36cbc: Allow generated content lists to opt into schedule start-date ordering, with optional numeric overrides.
+
 ## 1.14.0
 
 ### Minor Changes
