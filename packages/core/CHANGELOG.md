@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.12.0
+
+### Minor Changes
+
+- ea4f634: Generate opt-in schedule dates in content schemas, lists, detail pages and CMS forms.
+
 ## 1.11.0
 
 ### Minor Changes
