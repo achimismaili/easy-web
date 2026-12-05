@@ -87,6 +87,27 @@ describe('content site recipes', () => {
         expect(JSON.parse(file('package.json')).dependencies['@easy-web/core']).toBe('^1.6.0');
     });
 
+    it('generates opt-in start-date ordering without changing runtime composition compatibility', async () => {
+        const { content } = createContentSiteRecipes({
+            ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'body', 'schedule', 'order'], listOrder: 'schedule-start' }],
+        });
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const file = (path: string) => String(output.files.find((entry) => entry.path === path)?.content);
+        const list = file('src/pages/entries/index.astro');
+        expect(list).toContain('left.data.order');
+        expect(list).toContain('left.data.startDate.getTime()');
+        expect(list).toContain('left.data.slug.localeCompare(right.data.slug, "en")');
+        expect(list).toContain('left.id < right.id');
+        expect(list).not.toContain('compareContentOrder');
+        expect(file('src/content/definitions.ts')).not.toContain('listOrder');
+        expect(generatedContentCompositionSchema.safeParse({
+            ...composition, contentTypes: [{ ...type, listOrder: 'schedule-start' }],
+        }).success).toBe(false);
+        expect(generatedContentCompositionSchema.safeParse({
+            ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'body', 'schedule'], listOrder: 'unknown' }],
+        }).success).toBe(false);
+    });
+
     it('generates an independent photo gallery without adding a cover image', async () => {
         const { content } = createContentSiteRecipes({
             ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'body', 'photos'] }],

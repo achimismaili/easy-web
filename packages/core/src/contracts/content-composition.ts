@@ -44,6 +44,7 @@ const contentTypeBaseShape = {
   bindings: selectedBindingsSchema,
   publish: z.enum(['missing-date-means-published', 'missing-date-means-draft']).optional(),
   imageOptional: z.literal(true).optional(),
+  listOrder: z.literal('schedule-start').optional(),
 };
 
 const moneyContentTypeSchema = z.object({
@@ -139,6 +140,13 @@ function validateBindings(
   context: z.RefinementCtx,
 ): void {
   const selected = new Set(contentType.traits);
+  if (contentType.listOrder && !selected.has('schedule')) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [...path, 'listOrder'],
+      message: 'schedule-start list ordering requires the schedule trait',
+    });
+  }
   if (contentType.imageOptional && !selected.has('image')) {
     context.addIssue({
       code: z.ZodIssueCode.custom,

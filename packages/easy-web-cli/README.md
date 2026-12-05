@@ -124,10 +124,26 @@ Lists and details show locale-formatted dates with semantic `<time>` elements
 in UTC; labels are German for German locales and English otherwise.
 The existing CMS trait fields expose a required start and optional end with
 date-only UTC widgets. Schedule dates do not filter or sort content: default slug
-ordering and the opt-in `order` trait remain unchanged. The feature does not
+ordering and the opt-in `order` trait remain unchanged unless the list explicitly
+opts in below. The feature does not
 provide event times, time zones, recurrence, upcoming-event filtering or automatic
 schedule-based publishing. Publication gating is a separate option below.
 Schedule alone uses the existing core `^1.6.0` and CMS `^1.9.0` runtime floors.
+
+### Order a generated list by schedule start
+
+Add `"listOrder": "schedule-start"` to a content type that selects `schedule`.
+Its generated list sorts by ascending `startDate` (a calendar day), then by
+locale-aware slug and collection ID. This is a list setting, not a filter or
+an ordering imposed on other views. Publication and locale filters still apply
+before sorting.
+
+If the type also selects `order`, entries with an integer order come first in
+ascending numeric order. Equal orders, and entries without an order, sort by
+start date before slug and ID. Assigning only some entries an order therefore
+moves them ahead of all unordered entries; assign every entry an order for full
+manual control. Without `listOrder`, the existing numeric or default slug ordering
+is unchanged. This option requires no additional generated runtime dependency.
 
 ### Opt in to publication gating
 

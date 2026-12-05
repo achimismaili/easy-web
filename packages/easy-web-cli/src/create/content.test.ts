@@ -111,6 +111,21 @@ describe('content-aware CLI composition', () => {
             .dependencies['@easy-web/core']).toBe('^1.10.0');
     });
 
+    it('requires a schedule for opt-in list ordering before creating a target', async () => {
+        const type = { ...composition.contentTypes[0], listOrder: 'schedule-start' };
+        expect(() => parseCreateConfig({
+            target: join(root, 'site'), composition: { ...composition, contentTypes: [type] },
+        })).toThrow('schedule');
+        expect(await readdir(root)).toEqual([]);
+        const selected = selectionsFor(parseCreateConfig({
+            target: join(root, 'site'),
+            composition: { ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'body', 'schedule'] }] },
+        }));
+        const output = await composeRecipes(selected);
+        expect(String(output.files.find(({ path }) => path === 'src/pages/entries/index.astro')?.content))
+            .toContain('left.data.startDate.getTime()');
+    });
+
     it('rejects unsupported ordering configuration before creating a target', async () => {
         const invalidComposition = {
             ...composition,
