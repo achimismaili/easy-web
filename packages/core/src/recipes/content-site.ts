@@ -165,7 +165,9 @@ import CardGrid from '@easy-web/core/components/CardGrid.astro';
 ${localized ? "import { getAlternateLinks, ambientTrailingSlash } from '@easy-web/core/i18n';" : ''}
 
 ${localizedBaseSetup}
-${type.publish ? 'const now = new Date();' : ''}
+${type.publish ? `const buildInstant = import.meta.env.EASY_WEB_PUBLICATION_INSTANT;
+if (buildInstant === undefined) throw new Error('Publication instant is not configured');
+const now = buildInstant === null ? new Date() : new Date(Number(buildInstant));` : ''}
 const items = (await getCollection(${JSON.stringify(type.id)}${localeFilter}))
   ${itemMapping};
 ${alternateSetup}
@@ -223,7 +225,10 @@ interface Props { entry: CollectionEntry<${JSON.stringify(type.id)}>${localized 
 type StaticPath = { params: { slug: string }; props: Props };
 
 export async function getStaticPaths(): Promise<StaticPath[]> {
-  ${type.publish ? 'const now = new Date();\n  ' : ''}const allEntries = await getCollection(${JSON.stringify(type.id)}${type.publish ? `, ({ data }) => isPublished(data, ${JSON.stringify(type.publish)}, now)` : ''});
+  ${type.publish ? `const buildInstant = import.meta.env.EASY_WEB_PUBLICATION_INSTANT;
+  if (buildInstant === undefined) throw new Error('Publication instant is not configured');
+  const now = buildInstant === null ? new Date() : new Date(Number(buildInstant));
+  ` : ''}const allEntries = await getCollection(${JSON.stringify(type.id)}${type.publish ? `, ({ data }) => isPublished(data, ${JSON.stringify(type.publish)}, now)` : ''});
   const entries = ${localized ? `allEntries.filter((entry) => entry.data.locale === ${JSON.stringify(locale)})` : 'allEntries'};
   const seen = new Set<string>();
 ${localizedSetup}
@@ -386,6 +391,7 @@ export function createContentSiteRecipes(rawComposition: unknown, options: Conte
             generate: ({ options: shellOptions }) => ({
                 files: buildShellFiles(shellOptions, navigationByLocale[locale]!, {
                     ...options.shellConfiguration,
+                    ...(composition.contentTypes.some((type) => type.publish) ? { publicationGating: true } : {}),
                     ...(locales.length > 1 ? { contentLocales: locales, navigationByLocale, localizedPaths } : {}),
                 }),
             }),

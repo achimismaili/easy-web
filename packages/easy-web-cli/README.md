@@ -94,11 +94,12 @@ The generated optional `publishDate` accepts dates, date strings, empty strings
 and null; invalid dates fail the build. CMS supplies a date-only UTC widget.
 The draft policy also hides the undated generated example until a date is added.
 Generated lists, detail routes and translation links filter independently for each
-content type. Each read captures its own evaluation instant, not a build-wide
-instant: entries scheduled exactly during a build can yield inconsistent output.
-On a static site, schedule a rebuild after a date is reached; HTML does not update
-itself. Gating is not access control. Any additional feeds, search indexes or
-custom routes must apply the same rule themselves.
+content type, using one instant captured when the static build is configured.
+Development evaluates the current time on each read. On a static site, schedule a
+rebuild after a date is reached; HTML does not update itself. Gating is not access
+control. Any additional feeds, search indexes or custom routes must apply the same
+rule and build instant themselves. Changing the generated build configuration or
+switching to server rendering requires reviewing this behavior.
 
 To opt in to bilingual content, declare both complete locale entries and make
 the shell's default match the first locale:

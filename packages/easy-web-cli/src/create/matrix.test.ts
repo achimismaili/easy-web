@@ -173,6 +173,39 @@ function runAstro(command: 'check' | 'build', root: string): Promise<string> {
     });
 }
 
+async function readDevPage(root: string, route: string): Promise<string> {
+    // Astro disables its development request handler when VITEST is set.
+    const child = spawn(process.execPath, [astroBin, 'dev', '--root', root, '--host', '127.0.0.1', '--port', '0'], {
+        cwd: root, env: { ...process.env, VITEST: undefined, NODE_ENV: 'development', CI: 'true', NO_COLOR: '1' },
+    });
+    let serverOutput = '';
+    try {
+        const origin = await new Promise<string>((done, fail) => {
+            let output = '';
+            const timer = setTimeout(() => fail(new Error(`astro dev timed out\n${output}`)), 30_000);
+            const read = (chunk: Buffer) => {
+                output += String(chunk);
+                serverOutput += String(chunk);
+                const match = output.match(/http:\/\/127\.0\.0\.1:\d+\//);
+                if (match) { clearTimeout(timer); done(match[0]); }
+            };
+            child.stdout.on('data', read);
+            child.stderr.on('data', read);
+            child.on('error', (error) => { clearTimeout(timer); fail(error); });
+            child.on('close', (code) => { clearTimeout(timer); fail(new Error(`astro dev exited ${code}\n${output}`)); });
+        });
+        const response = await fetch(new URL(route, origin));
+        if (!response.ok) throw new Error(`astro dev returned ${response.status} for ${origin}${route}: ${await response.text()}\n${serverOutput}`);
+        return await response.text();
+    } finally {
+        if (child.exitCode === null && child.signalCode === null) {
+            const stopped = new Promise<void>((done) => child.once('close', () => done()));
+            child.kill();
+            await stopped;
+        }
+    }
+}
+
 describe('generated-project matrix: real astro check + build on createSite output', () => {
     const contentComposition = {
         contentLocales: ['en'],
@@ -474,6 +507,31 @@ describe('generated publication gating', () => {
             expect(sitemap).not.toContain('/beitraege/future/');
             const admin = await readFile(join(fixture, 'dist', 'admin', 'index.html'), 'utf8');
             expect(admin).toContain('"name":"publishDate"');
+
+            const configPath = join(fixture, 'astro.config.mjs');
+            const config = await readFile(configPath, 'utf8');
+            expect(config).toContain("command === 'build' ? Date.now() : null");
+            // Both snapshots predate the real clock, so per-read Date.now() cannot pass this boundary test.
+            const setBuildInstant = (instant: string) => writeFile(configPath, config.replace(
+                "command === 'build' ? Date.now() : null",
+                `command === 'build' ? Date.parse(${JSON.stringify(instant)}) : null`,
+            ));
+            await setBuildInstant('2000-12-31T23:59:59.999Z');
+            await runAstro('build', fixture);
+            let boundaryDist = await walk(join(fixture, 'dist'));
+            expect(boundaryDist).not.toContain('beitraege/published/index.html');
+            expect(boundaryDist).not.toContain('entries/published-en/index.html');
+            expect(await readFile(join(fixture, 'dist', 'beitraege', 'index.html'), 'utf8')).not.toContain('/beitraege/published/');
+            await setBuildInstant('2001-01-01T00:00:00.000Z');
+            await runAstro('build', fixture);
+            boundaryDist = await walk(join(fixture, 'dist'));
+            expect(boundaryDist).toEqual(expect.arrayContaining(['beitraege/published/index.html', 'entries/published-en/index.html']));
+            expect(await readFile(join(fixture, 'dist', 'beitraege', 'index.html'), 'utf8')).toContain('/beitraege/published/');
+            expect(await readFile(join(fixture, 'dist', 'beitraege', 'published', 'index.html'), 'utf8')).toContain('/entries/published-en/');
+            await writeFile(configPath, config);
+            const devList = await readDevPage(fixture, '/beitraege/');
+            expect(devList).toContain('/beitraege/published/');
+            expect(devList).not.toContain('/beitraege/future/');
             await writeEntry('entries', 'de', 'invalid', 'invalid', 'not-a-date');
             await expect(runAstro('build', fixture)).rejects.toThrow(/publishDate/);
         } finally {

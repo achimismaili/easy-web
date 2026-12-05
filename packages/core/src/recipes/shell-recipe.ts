@@ -22,6 +22,7 @@ export interface ShellConfiguration {
     readonly contentLocales?: readonly string[];
     readonly navigationByLocale?: Readonly<Record<string, readonly NavItem[]>>;
     readonly localizedPaths?: readonly Readonly<Record<string, string>>[];
+    readonly publicationGating?: boolean;
 }
 
 function astroConfig(options: ShellRecipeOptions, configuration: ShellConfiguration): string {
@@ -48,6 +49,17 @@ export default defineConfig({
   ${multilingual ? `i18n: { defaultLocale: ${JSON.stringify(options.defaultLocale)}, locales: ${JSON.stringify(locales)} },` : ''}
   integrations: [
     ${seoConfig},
+    ${configuration.publicationGating ? `{
+      name: 'easy-web-publication-instant',
+      hooks: {
+        'astro:config:setup': ({ command, updateConfig }) => {
+          // A build-time literal is shared by all prerender bundles and workers.
+          updateConfig({
+            vite: { define: { 'import.meta.env.EASY_WEB_PUBLICATION_INSTANT': JSON.stringify(command === 'build' ? Date.now() : null) } },
+          });
+        },
+      },
+    },` : ''}
     ${(configuration.integrations ?? []).map((integration) => `${integration},`).join('\n    ')}
   ],
 });
