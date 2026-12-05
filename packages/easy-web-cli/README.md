@@ -91,7 +91,7 @@ behavior. This option requires core `^1.11.0` and, with CMS, CMS adapters
 `^1.11.0`.
 
 The generated optional `publishDate` accepts dates, date strings, empty strings
-and null; invalid dates fail the build. CMS supplies a date-only UTC widget.
+and null; invalid dates and other types fail the build. CMS supplies a date-only UTC widget.
 The draft policy also hides the undated generated example until a date is added.
 Generated lists, detail routes and translation links filter independently for each
 content type, using one instant captured when the static build is configured.

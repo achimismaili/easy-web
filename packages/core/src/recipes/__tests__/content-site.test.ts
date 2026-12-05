@@ -160,7 +160,7 @@ describe('content site recipes', () => {
         const definitions = String(output.files.find(({ path }) => path === 'src/content/definitions.ts')?.content);
         const list = String(output.files.find(({ path }) => path === 'src/pages/entries/index.astro')?.content);
         const detail = String(output.files.find(({ path }) => path === 'src/pages/entries/[slug].astro')?.content);
-        expect(definitions).toContain('z.coerce.date().optional()');
+        expect(definitions).toContain('z.union([z.date(), z.string()]).pipe(z.coerce.date()).optional()');
         expect(list).toContain('isPublished(data, "missing-date-means-draft", now)');
         expect(detail).toContain('isPublished(data, "missing-date-means-draft", now)');
         const shellOutput = await shell.generate({ options: shellRecipe.optionsSchema.parse({}), capabilities: [], contributions: [] });

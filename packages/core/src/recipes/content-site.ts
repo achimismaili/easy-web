@@ -77,7 +77,7 @@ function collectionSchema(type: ContentTypeDefinition, locales: readonly string[
         shapes.push("translationKey: z.string().min(1).regex(/\\S/, 'Darf nicht nur aus Leerzeichen bestehen.')");
     }
     if (type.traits.includes('order')) shapes.push('...optionalOrderTraitSchema.unwrap().shape');
-    if (type.publish) shapes.push("publishDate: z.preprocess((value) => value === '' || value === null ? undefined : value, z.coerce.date().optional())");
+    if (type.publish) shapes.push("publishDate: z.preprocess((value) => value === '' || value === null ? undefined : value, z.union([z.date(), z.string()]).pipe(z.coerce.date()).optional())");
     // File-based IDs keep duplicate public slugs visible to route validation.
     return `${JSON.stringify(type.id)}: defineCollection({
     loader: glob({ pattern: '**/*.md', base: ${JSON.stringify(`./src/content/${type.id}`)}, generateId: ({ entry }) => entry.replace(/\\.md$/, '') }),

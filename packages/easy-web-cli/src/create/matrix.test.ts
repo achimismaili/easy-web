@@ -480,12 +480,14 @@ describe('generated publication gating', () => {
             await writeEntry('entries', 'de', 'empty', 'empty', '');
             await writeEntry('entries', 'de', 'null-date', 'null-date', null);
             await writeEntry('notes', 'de', 'future-note', 'future-note', '2999-01-01');
+            const yamlDatePath = join(fixture, 'src', 'content', 'entries', 'de', 'yaml-date.md');
+            await writeFile(yamlDatePath, '---\ntitle: YAML date\nslug: yaml-date\nlocale: de\ntranslationKey: yaml-date\npublishDate: 2001-01-01\n---\n\nSynthetic body.\n');
             expect(await runAstro('check', fixture)).toContain('0 errors');
             expect(await runAstro('build', fixture)).toContain('Complete!');
             const dist = await walk(join(fixture, 'dist'));
             expect(dist).toEqual(expect.arrayContaining([
                 'beitraege/published/index.html', 'entries/published-en/index.html',
-                'notizen/example/index.html', 'andere/example/index.html',
+                'beitraege/yaml-date/index.html', 'notizen/example/index.html', 'andere/example/index.html',
             ]));
             for (const route of ['beitraege/example/', 'beitraege/future/', 'beitraege/empty/', 'beitraege/null-date/',
                 'entries/future-translation/', 'notizen/future-note/']) {
@@ -534,6 +536,11 @@ describe('generated publication gating', () => {
             expect(devList).not.toContain('/beitraege/future/');
             await writeEntry('entries', 'de', 'invalid', 'invalid', 'not-a-date');
             await expect(runAstro('build', fixture)).rejects.toThrow(/publishDate/);
+            const invalidPath = join(fixture, 'src', 'content', 'entries', 'de', 'invalid.md');
+            for (const value of ['false', '0']) {
+                await writeFile(invalidPath, `---\ntitle: Invalid\nslug: invalid\nlocale: de\ntranslationKey: invalid\npublishDate: ${value}\n---\n\nSynthetic body.\n`);
+                await expect(runAstro('build', fixture), `publishDate: ${value}`).rejects.toThrow(/publishDate/);
+            }
         } finally {
             await rm(fixture, { recursive: true, force: true });
         }
