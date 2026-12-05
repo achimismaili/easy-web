@@ -1,5 +1,18 @@
 # @easy-web/cli
 
+## 0.6.0
+
+### Minor Changes
+
+- 6a36cbc: Allow generated content lists to opt into schedule start-date ordering, with optional numeric overrides.
+
+### Patch Changes
+
+- Updated dependencies [6a36cbc]
+  - @easy-web/core@1.15.0
+  - @easy-web/auth@1.15.0
+  - @easy-web/cms-adapters@1.15.0
+
 ## 0.5.0
 
 ### Minor Changes

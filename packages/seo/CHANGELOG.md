@@ -1,5 +1,12 @@
 # @achimismaili/easy-web-seo
 
+## 1.15.0
+
+### Patch Changes
+
+- Updated dependencies [6a36cbc]
+  - @easy-web/core@1.15.0
+
 ## 1.14.0
 
 ### Patch Changes
