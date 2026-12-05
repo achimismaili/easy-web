@@ -65,13 +65,27 @@ not clone a site, copy a pilot, or read a customer repository.
 Content generation supports one locale matching `shell.defaultLocale`, or the
 opt-in DE/EN pair with a distinct label and route for each locale. It supports
 one or more content types, required `title`/`slug`/`body`, optional
-`summary`/`image`/`order`/`schedule`, and `list`/`detail` plus optional `navigation` bindings. At
+`summary`/`image`/`photos`/`order`/`schedule`, and `list`/`detail` plus optional `navigation` bindings. At
 most one type can be `primary`; that marker describes its graph role, not a
 homepage renderer. Routes use non-reserved lowercase path segments and must not
 overlap. Unsupported locale combinations, traits, homepage bindings, and
 combining this composition with application auth fail as invalid input, before
 target files are created. Existing single-locale and shell-only/auth behavior
 remains unchanged.
+
+### Add photos to a content type
+
+Add `"photos"` to a type's traits to render its photos as a static, uncropped
+grid after the detail body. Each entry has a `photos` list of `{ src, alt }`
+objects; every photo needs a local Astro image and non-blank alt text. Missing,
+null or empty lists render no gallery. The CMS editor offers an optional list
+with image and alt fields. The generated synthetic example uses the same media
+root as other images. Photos do not supply a cover, card image or social image;
+select `image` separately for those. The generated editor does not expose
+captions or gallery layout options. Photos retain the core `^1.6.0` and CMS
+`^1.9.0` runtime floors.
+
+### Order entries
 
 When selected, `order` is optional per entry and accepts finite integers,
 including negative and zero values. Missing values sort last; ties sort by slug

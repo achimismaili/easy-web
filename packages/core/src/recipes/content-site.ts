@@ -7,7 +7,7 @@ import type { ShellConfiguration, ShellRecipeOptions } from './shell-recipe.js';
 import type { RecipeGeneratedFile, RecipeMetadata } from './types.js';
 import type { RecipeOutputContribution } from './schema.js';
 
-const supportedTraits = new Set(['title', 'slug', 'summary', 'image', 'body', 'order', 'schedule']);
+const supportedTraits = new Set(['title', 'slug', 'summary', 'image', 'photos', 'body', 'order', 'schedule']);
 const supportedBindings = new Set(['list', 'detail', 'navigation', 'cms-admin']);
 const contentRuntimeRange = '^1.6.0';
 const orderedContentRuntimeRange = '^1.10.0';
@@ -72,6 +72,9 @@ function collectionSchema(type: ContentTypeDefinition, locales: readonly string[
     if (type.traits.includes('image')) {
         shapes.push('image: imageTraitSchema.unwrap().shape.image.unwrap().extend({ src: image() })');
     }
+    if (type.traits.includes('photos')) {
+        shapes.push("photos: z.preprocess((value) => value == null ? [] : value, z.array(photosTraitSchema.unwrap().shape.photos.unwrap().element.unwrap().extend({ src: image(), alt: z.string().min(1).regex(/\\S/) })))");
+    }
     if (locales.length > 1) {
         shapes.push(`locale: z.enum(${JSON.stringify(locales)})`);
         shapes.push("translationKey: z.string().min(1).regex(/\\S/, 'Darf nicht nur aus Leerzeichen bestehen.')");
@@ -82,7 +85,7 @@ function collectionSchema(type: ContentTypeDefinition, locales: readonly string[
     // File-based IDs keep duplicate public slugs visible to route validation.
     return `${JSON.stringify(type.id)}: defineCollection({
     loader: glob({ pattern: '**/*.md', base: ${JSON.stringify(`./src/content/${type.id}`)}, generateId: ({ entry }) => entry.replace(/\\.md$/, '') }),
-    schema: ${type.traits.includes('image') ? '({ image }) => ' : ''}z.object({ ${shapes.join(', ')} }).strict()${type.traits.includes('schedule') ? `.refine((data) => !data.endDate || data.endDate >= data.startDate, { path: ['endDate'], message: 'End date must not precede start date' })` : ''},
+    schema: ${type.traits.includes('image') || type.traits.includes('photos') ? '({ image }) => ' : ''}z.object({ ${shapes.join(', ')} }).strict()${type.traits.includes('schedule') ? `.refine((data) => !data.endDate || data.endDate >= data.startDate, { path: ['endDate'], message: 'End date must not precede start date' })` : ''},
   })`;
 }
 
@@ -92,6 +95,7 @@ function adapterSource(type: ContentTypeDefinition, index: number, locales: read
         'HasSlug',
         ...(type.traits.includes('summary') ? ['HasSummary'] : []),
         ...(type.traits.includes('image') ? ['HasImage'] : []),
+        ...(type.traits.includes('photos') ? ['HasPhotos'] : []),
         ...(type.traits.includes('order') ? ['HasOptionalOrder'] : []),
         ...(type.traits.includes('schedule') ? ['HasSchedule'] : []),
     ];
@@ -226,6 +230,7 @@ import Prose from '@easy-web/core/components/Prose.astro';
 ${type.traits.includes('schedule') ? `import ContentSchedule from '${prefix}components/ContentSchedule.astro';` : ''}
 ${localized ? "import { getAlternateLinks, ambientTrailingSlash } from '@easy-web/core/i18n';" : ''}
 ${type.traits.includes('image') ? "import Media from '@easy-web/core/components/Media.astro';" : ''}
+${type.traits.includes('photos') ? "import GalleryImageGrid from '@easy-web/core/components/GalleryImageGrid.astro';" : ''}
 interface Props { entry: CollectionEntry<${JSON.stringify(type.id)}>${localized ? '; localizedPaths?: Record<string, string>' : ''} }
 type StaticPath = { params: { slug: string }; props: Props };
 
@@ -275,6 +280,7 @@ const { Content } = rendered;
     ${type.traits.includes('image') ? '{rendered.image && <Media image={rendered.image} />}' : ''}
     <Content />
   </Prose>
+  ${type.traits.includes('photos') ? '<GalleryImageGrid items={entry.data.photos} columns={3} gap="md" aspectRatio="auto" />' : ''}
 </Base>
 `;
 }
@@ -289,7 +295,7 @@ function contentFiles(composition: ContentComposition, options: ContentSiteOptio
     const files: RecipeGeneratedFile[] = [
         { path: 'src/content/definitions.ts', content: `import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
-import { titleTraitSchema, slugTraitSchema${composition.contentTypes.some((type) => type.traits.includes('summary')) ? ', summaryTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('image')) ? ', imageTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('order')) ? ', optionalOrderTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('schedule')) ? ', scheduleTraitSchema' : ''} } from '@easy-web/core/contracts';
+import { titleTraitSchema, slugTraitSchema${composition.contentTypes.some((type) => type.traits.includes('summary')) ? ', summaryTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('image')) ? ', imageTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('photos')) ? ', photosTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('order')) ? ', optionalOrderTraitSchema' : ''}${composition.contentTypes.some((type) => type.traits.includes('schedule')) ? ', scheduleTraitSchema' : ''} } from '@easy-web/core/contracts';
 
 ${composition.contentTypes.some((type) => type.traits.includes('schedule')) ? `const scheduleDate = z.union([
   z.date().refine((date) => date.getUTCHours() === 0 && date.getUTCMinutes() === 0 && date.getUTCSeconds() === 0 && date.getUTCMilliseconds() === 0, 'Expected a date without a time'),
@@ -307,7 +313,7 @@ export const collections = {
         { path: 'src/content.config.ts', content: "export { collections } from './content/definitions';\n" },
         { path: 'package.json', content: `${JSON.stringify({ dependencies: {
             '@easy-web/core': runtimeRange,
-            ...(composition.contentTypes.some((type) => type.traits.includes('image')) ? { sharp: '^0.35.0' } : {}),
+            ...(composition.contentTypes.some((type) => type.traits.includes('image') || type.traits.includes('photos')) ? { sharp: '^0.35.0' } : {}),
         } }, null, 2)}\n` },
     ];
     if (composition.contentTypes.some((type) => type.traits.includes('schedule'))) {
@@ -324,7 +330,7 @@ const labels = new Intl.Locale(locale).language === 'de' ? { start: 'Beginn', en
 </p>
 ` });
     }
-    if (composition.contentTypes.some((type) => type.traits.includes('image'))) {
+    if (composition.contentTypes.some((type) => type.traits.includes('image') || type.traits.includes('photos'))) {
         files.push({ path: exampleImage, content: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><rect width="640" height="360" fill="#334155"/><circle cx="320" cy="180" r="90" fill="#94a3b8"/></svg>\n' });
     }
     for (const [index, type] of composition.contentTypes.entries()) {
@@ -342,6 +348,12 @@ const labels = new Intl.Locale(locale).language === 'de' ? { start: 'Beginn', en
                         src: posix.relative(`src/content/${type.id}${localized ? `/${locale}` : ''}`, exampleImage),
                         alt: isGerman ? 'Kreis auf dunklem Hintergrund' : 'Circle on a dark background',
                     },
+                } : {}),
+                ...(type.traits.includes('photos') ? {
+                    photos: [{
+                        src: posix.relative(`src/content/${type.id}${localized ? `/${locale}` : ''}`, exampleImage),
+                        alt: isGerman ? 'Kreis auf dunklem Hintergrund' : 'Circle on a dark background',
+                    }],
                 } : {}),
             };
             const contentFolder = `src/content/${type.id}${localized ? `/${locale}` : ''}`;
