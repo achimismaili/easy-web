@@ -152,4 +152,20 @@ describe('content site recipes', () => {
         expect(manifest.dependencies['@easy-web/core']).toBe('^1.6.0');
         expect(content.compatibleRuntimeRange).toBe('^1.6.0');
     });
+
+    it('opts individual content types into date validation and both public read boundaries', async () => {
+        const gated = { ...type, publish: 'missing-date-means-draft' };
+        const { content } = createContentSiteRecipes({ ...composition, contentTypes: [gated] });
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const definitions = String(output.files.find(({ path }) => path === 'src/content/definitions.ts')?.content);
+        const list = String(output.files.find(({ path }) => path === 'src/pages/entries/index.astro')?.content);
+        const detail = String(output.files.find(({ path }) => path === 'src/pages/entries/[slug].astro')?.content);
+        expect(definitions).toContain('z.coerce.date().optional()');
+        expect(list).toContain('isPublished(data, "missing-date-means-draft", now)');
+        expect(detail).toContain('isPublished(data, "missing-date-means-draft", now)');
+        expect(content.compatibleRuntimeRange).toBe('^1.11.0');
+        expect(generatedContentCompositionSchema.safeParse({
+            ...composition, contentTypes: [{ ...gated, publish: 'unknown' }],
+        }).success).toBe(false);
+    });
 });

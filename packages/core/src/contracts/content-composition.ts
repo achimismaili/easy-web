@@ -42,6 +42,7 @@ const contentTypeBaseShape = {
   labels: localizedTextSchema,
   routes: localizedRoutesSchema,
   bindings: selectedBindingsSchema,
+  publish: z.enum(['missing-date-means-published', 'missing-date-means-draft']).optional(),
 };
 
 const moneyContentTypeSchema = z.object({
@@ -137,6 +138,13 @@ function validateBindings(
   context: z.RefinementCtx,
 ): void {
   const selected = new Set(contentType.traits);
+  if (contentType.publish && selected.has('publication')) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [...path, 'publish'],
+      message: 'A publish rule cannot be combined with the publication trait',
+    });
+  }
   for (const binding of contentType.bindings) {
     const missing = presentationBindingRequirements[binding].filter((trait) => !selected.has(trait));
     if (missing.length > 0) context.addIssue({

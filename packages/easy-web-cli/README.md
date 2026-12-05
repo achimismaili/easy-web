@@ -81,6 +81,25 @@ and, when selected, CMS adapters `^1.10.0`; those floors assume both features
 first ship together in 1.10.0. Other content-only compositions retain `^1.6.0`,
 and CMS compositions without either feature retain `^1.9.0`.
 
+### Opt in to publication gating
+
+Set `"publish": "missing-date-means-draft"` on an individual content type in
+`composition.contentTypes` to hide entries without a publication date. Alternatively,
+`"missing-date-means-published"` shows undated entries. Both hide future dates and
+show dates at or before evaluation time. Omit `publish` to keep the unfiltered
+behavior. This option requires core `^1.11.0` and, with CMS, CMS adapters
+`^1.11.0`.
+
+The generated optional `publishDate` accepts dates, date strings, empty strings
+and null; invalid dates fail the build. CMS supplies a date-only UTC widget.
+The draft policy also hides the undated generated example until a date is added.
+Generated lists, detail routes and translation links filter independently for each
+content type. Each read captures its own evaluation instant, not a build-wide
+instant: entries scheduled exactly during a build can yield inconsistent output.
+On a static site, schedule a rebuild after a date is reached; HTML does not update
+itself. Gating is not access control. Any additional feeds, search indexes or
+custom routes must apply the same rule themselves.
+
 To opt in to bilingual content, declare both complete locale entries and make
 the shell's default match the first locale:
 

@@ -13,6 +13,7 @@ const contentRuntimeRange = '^1.6.0';
 const orderedContentRuntimeRange = '^1.10.0';
 
 function contentRuntimeFor(composition: ContentComposition): string {
+    if (composition.contentTypes.some((type) => type.publish)) return '^1.11.0';
     return composition.contentLocales.length > 1 || composition.contentTypes.some((type) => type.traits.includes('order'))
         ? orderedContentRuntimeRange : contentRuntimeRange;
 }
@@ -76,6 +77,7 @@ function collectionSchema(type: ContentTypeDefinition, locales: readonly string[
         shapes.push("translationKey: z.string().min(1).regex(/\\S/, 'Darf nicht nur aus Leerzeichen bestehen.')");
     }
     if (type.traits.includes('order')) shapes.push('...optionalOrderTraitSchema.unwrap().shape');
+    if (type.publish) shapes.push("publishDate: z.preprocess((value) => value === '' || value === null ? undefined : value, z.coerce.date().optional())");
     // File-based IDs keep duplicate public slugs visible to route validation.
     return `${JSON.stringify(type.id)}: defineCollection({
     loader: glob({ pattern: '**/*.md', base: ${JSON.stringify(`./src/content/${type.id}`)}, generateId: ({ entry }) => entry.replace(/\\.md$/, '') }),
@@ -116,7 +118,11 @@ export function toItem(entry: Entry${localized ? `, locale: ContentLocale = ${JS
 function listSource(type: ContentTypeDefinition, locale: string, composition: ContentComposition): string {
     const prefix = '../'.repeat(routeBase(type, locale).split('/').length);
     const localized = composition.contentLocales.length > 1;
-    const localeFilter = localized ? `, ({ data }) => data.locale === ${JSON.stringify(locale)}` : '';
+    const filters = [
+        ...(localized ? [`data.locale === ${JSON.stringify(locale)}`] : []),
+        ...(type.publish ? [`isPublished(data, ${JSON.stringify(type.publish)}, now)`] : []),
+    ];
+    const localeFilter = filters.length ? `, ({ data }) => ${filters.join(' && ')}` : '';
     const localizedPaths = JSON.stringify([Object.fromEntries(composition.contentLocales.map((itemLocale) => [itemLocale, `${routeBase(type, itemLocale)}/`]))]);
     const localizedBaseSetup = localized ? `
 const routePath = ${JSON.stringify(`${routeBase(type, locale)}/`)};
@@ -153,11 +159,13 @@ import { getCollection } from 'astro:content';
 import Base from '${prefix}layouts/Base.astro';
 import { toItem } from '${prefix}lib/content/${type.id}';
 ${type.traits.includes('order') ? "import { compareContentOrder } from '@easy-web/core/contracts';" : ''}
+${type.publish ? "import { isPublished } from '@easy-web/core/contracts';" : ''}
 import Card from '@easy-web/core/components/Card.astro';
 import CardGrid from '@easy-web/core/components/CardGrid.astro';
 ${localized ? "import { getAlternateLinks, ambientTrailingSlash } from '@easy-web/core/i18n';" : ''}
 
 ${localizedBaseSetup}
+${type.publish ? 'const now = new Date();' : ''}
 const items = (await getCollection(${JSON.stringify(type.id)}${localeFilter}))
   ${itemMapping};
 ${alternateSetup}
@@ -205,6 +213,7 @@ function detailSource(type: ContentTypeDefinition, locale: string, composition: 
     return `---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import type { Rendered, Item, Linkable } from '@easy-web/core/contracts';
+${type.publish ? "import { isPublished } from '@easy-web/core/contracts';" : ''}
 import Base from '${prefix}layouts/Base.astro';
 import { toItem } from '${prefix}lib/content/${type.id}';
 import Prose from '@easy-web/core/components/Prose.astro';
@@ -214,7 +223,7 @@ interface Props { entry: CollectionEntry<${JSON.stringify(type.id)}>${localized 
 type StaticPath = { params: { slug: string }; props: Props };
 
 export async function getStaticPaths(): Promise<StaticPath[]> {
-  const allEntries = await getCollection(${JSON.stringify(type.id)});
+  ${type.publish ? 'const now = new Date();\n  ' : ''}const allEntries = await getCollection(${JSON.stringify(type.id)}${type.publish ? `, ({ data }) => isPublished(data, ${JSON.stringify(type.publish)}, now)` : ''});
   const entries = ${localized ? `allEntries.filter((entry) => entry.data.locale === ${JSON.stringify(locale)})` : 'allEntries'};
   const seen = new Set<string>();
 ${localizedSetup}

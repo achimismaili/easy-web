@@ -185,6 +185,21 @@ describe('CMS content-site recipes', () => {
     expect(order?.max).toBeUndefined();
   });
 
+  it('uses the existing optional publication date field and new runtime floor for opted-in types', async () => {
+    const gated = {
+      ...composition,
+      contentTypes: [{ ...composition.contentTypes[0]!, publish: 'missing-date-means-draft' }],
+    };
+    const config = buildContentCompositionDecapConfig(gated, options);
+    const collection = config.collections[0];
+    if (!collection || !('folder' in collection)) throw new Error('Missing folder collection');
+    expect(collection.fields.find(({ name }) => name === 'publishDate')).toMatchObject({
+      widget: 'datetime', required: false, format: 'YYYY-MM-DD', time_format: false, picker_utc: true,
+    });
+    const { cms } = createCmsContentSiteRecipes(gated, options);
+    expect(cms.compatibleRuntimeRange).toBe('^1.11.0');
+  });
+
   it('requires an editor binding instead of exposing every content type', () => {
     expect(() => createCmsContentSiteRecipes({ ...composition, contentTypes: [composition.contentTypes[1]] }, options)).toThrow('cms-admin');
   });

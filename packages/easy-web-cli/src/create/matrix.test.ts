@@ -401,6 +401,87 @@ describe('generated-project matrix: real astro check + build on createSite outpu
     }
 });
 
+describe('generated publication gating', () => {
+    it('filters lists, routes, translations and sitemap independently per type', async () => {
+        const composition = {
+            contentLocales: ['de', 'en'],
+            contentTypes: [{
+                id: 'entries', labels: { de: 'Beiträge', en: 'Entries' },
+                routes: { de: '/beitraege/', en: '/entries/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail', 'cms-admin'],
+                publish: 'missing-date-means-draft',
+            }, {
+                id: 'notes', labels: { de: 'Notizen', en: 'Notes' },
+                routes: { de: '/notizen/', en: '/notes/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail'],
+                publish: 'missing-date-means-published',
+            }, {
+                id: 'other', labels: { de: 'Andere', en: 'Other' },
+                routes: { de: '/andere/', en: '/other/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail'],
+            }],
+        };
+        const target = join(root, 'site');
+        await createSite(parseCreateConfig({
+            target, composition, recipes: {
+                shell: { defaultLocale: 'de' },
+                cms: { backend: cmsOptions.backend, mediaRoots: cmsOptions.mediaRoots, uiLocale: 'en' },
+            },
+        }));
+        const fixture = await mkdtemp(join(contentPackage, '.matrix-fixture-'));
+        try {
+            for (const entry of await readdir(target)) {
+                if (entry !== '.git') await cp(join(target, entry), join(fixture, entry), { recursive: true });
+            }
+            const writeEntry = async (type: string, locale: string, slug: string, key: string, date?: string | null) => {
+                const data = { title: `Synthetic ${slug}`, slug, locale, translationKey: key,
+                    ...(date !== undefined ? { publishDate: date } : {}) };
+                await writeFile(join(fixture, 'src', 'content', type, locale, `${slug}.md`),
+                    `---\n${JSON.stringify(data, null, 2)}\n---\n\nSynthetic body.\n`);
+            };
+            await writeEntry('entries', 'de', 'published', 'published-pair', '2001-01-01');
+            await writeEntry('entries', 'en', 'published-en', 'published-pair', '2001-01-01');
+            await writeEntry('entries', 'de', 'partial', 'partial-pair', '2001-01-01');
+            await writeEntry('entries', 'en', 'future-translation', 'partial-pair', '2999-01-01');
+            await writeEntry('entries', 'de', 'future', 'future', '2999-01-01');
+            await writeEntry('entries', 'de', 'empty', 'empty', '');
+            await writeEntry('entries', 'de', 'null-date', 'null-date', null);
+            await writeEntry('notes', 'de', 'future-note', 'future-note', '2999-01-01');
+            expect(await runAstro('check', fixture)).toContain('0 errors');
+            expect(await runAstro('build', fixture)).toContain('Complete!');
+            const dist = await walk(join(fixture, 'dist'));
+            expect(dist).toEqual(expect.arrayContaining([
+                'beitraege/published/index.html', 'entries/published-en/index.html',
+                'notizen/example/index.html', 'andere/example/index.html',
+            ]));
+            for (const route of ['beitraege/example/', 'beitraege/future/', 'beitraege/empty/', 'beitraege/null-date/',
+                'entries/future-translation/', 'notizen/future-note/']) {
+                expect(dist).not.toContain(`${route}index.html`);
+            }
+            const list = await readFile(join(fixture, 'dist', 'beitraege', 'index.html'), 'utf8');
+            expect(list).toContain('/beitraege/published/');
+            for (const slug of ['future', 'empty', 'null-date', 'example']) expect(list).not.toContain(`/beitraege/${slug}/`);
+            const paired = await readFile(join(fixture, 'dist', 'beitraege', 'published', 'index.html'), 'utf8');
+            expect(paired).toContain('/entries/published-en/');
+            expect(paired).toContain('hreflang="en"');
+            const detail = await readFile(join(fixture, 'dist', 'beitraege', 'partial', 'index.html'), 'utf8');
+            expect(detail).not.toContain('/entries/future-translation/');
+            expect(detail).not.toMatch(/<link rel="alternate" hreflang=/);
+            expect(detail).toContain('href="/entries/"');
+            const sitemap = await readFile(join(fixture, 'dist', 'sitemap-0.xml'), 'utf8');
+            expect(sitemap).toContain('/beitraege/published/');
+            expect(sitemap).not.toContain('/entries/future-translation/');
+            expect(sitemap).not.toContain('/beitraege/future/');
+            const admin = await readFile(join(fixture, 'dist', 'admin', 'index.html'), 'utf8');
+            expect(admin).toContain('"name":"publishDate"');
+            await writeEntry('entries', 'de', 'invalid', 'invalid', 'not-a-date');
+            await expect(runAstro('build', fixture)).rejects.toThrow(/publishDate/);
+        } finally {
+            await rm(fixture, { recursive: true, force: true });
+        }
+    }, 300_000);
+});
+
 const binPath = join(here, '..', '..', 'dist', 'bin.js');
 
 describe('generated-project matrix: invalid / conflict profiles', () => {

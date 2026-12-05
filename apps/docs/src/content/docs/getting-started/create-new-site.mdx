@@ -108,6 +108,21 @@ editor collections and an optional order field. Bilingual or ordered sites requi
 `@easy-web/core` in the `^1.10.0` range, and CMS sites also require
 `@easy-web/cms-adapters` in that range.
 
+### Gate publication by content type
+
+Add `"publish": "missing-date-means-draft"` to a content type in the composition
+to hide entries with no `publishDate`. Use `"missing-date-means-published"` if
+undated entries should be visible instead. Both rules hide future dates; omitting
+the option preserves unfiltered output. The generated list, detail routes and
+translation links use the same rule, and the CMS editor supplies an optional
+date-only UTC field. The generated example has no date, so the draft rule hides it.
+This option requires core `^1.11.0` and, when selected, CMS adapters `^1.11.0`.
+
+Each generated read captures its own evaluation time; a date reached during a
+build can lead to inconsistent outputs. Static sites need a rebuild after a
+scheduled date. Apply the rule separately to custom feeds, search and routes.
+Publication gating is not access control.
+
 Generated shells include strict Astro typechecking, shared tokens and `SeoHead`.
 After installing dependencies and replacing the placeholder site URL in
 `astro.config.mjs`, run `pnpm typecheck` and `pnpm build`. `noIndex: true` suppresses
