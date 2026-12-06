@@ -78,7 +78,11 @@ export function withPlaceholderLockfile(site: ComposedSite): ComposedSite {
 }
 
 const defaultRunner: InstallRunner = async (cwd, command, args) => {
-    await execute(command, [...args], { cwd, shell: process.platform === 'win32' });
+    if (process.platform === 'win32') {
+        await execute(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'pnpm.cmd install'], { cwd });
+    } else {
+        await execute(command, [...args], { cwd });
+    }
 };
 
 export async function installDependencies(target: string, options: InstallOptions = {}): Promise<void> {

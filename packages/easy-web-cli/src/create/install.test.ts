@@ -13,7 +13,7 @@ afterEach(async () => {
 
 describe('dependency installation', () => {
     it('starts the real pnpm runner and installs a network-free empty manifest', async () => {
-        target = await mkdtemp(join(tmpdir(), 'easy-web-install-test-'));
+        target = await mkdtemp(join(tmpdir(), 'easy-web install & smoke-'));
         await writeFile(join(target, 'package.json'), '{"name":"install-smoke","private":true}\n');
 
         await expect(installDependencies(target, { install: true })).resolves.toBeUndefined();

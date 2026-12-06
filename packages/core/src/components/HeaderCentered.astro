@@ -9,7 +9,7 @@ export type Props = HeaderCenteredProps;
 
 const { lang = 'en', labels: labelOverrides } = Astro.props;
 const labels = resolveLabels(lang, labelOverrides);
-const { siteName, navItems, currentLang, pathname, alternateHref, menuLabel = labels.toggleNavigationMenu, logo, navId = 'ew-header-centered-nav', locales } = Astro.props;
+const { siteName, navItems, currentLang, pathname, alternateHref, menuLabel = labels.toggleNavigationMenu, logo, navId = 'ew-header-centered-nav', locales, brandHref } = Astro.props;
 const showLanguageSwitch = !locales || locales.length > 1;
 // A bare logo URL keeps today's markup: the site name is its alt text.
 const logoImage = !logo ? undefined : typeof logo === 'string' ? { src: logo, alt: siteName } : logo;
@@ -31,7 +31,7 @@ const rightItems = navItems.slice(mid);
         ))}
       </ul>
 
-      <a href={currentLang === 'de' ? '/' : `/${currentLang}/`} class="ew-header-centered__brand">
+      <a href={brandHref ?? (currentLang === 'de' ? '/' : `/${currentLang}/`)} class="ew-header-centered__brand">
         {logoImage ? <Media image={logoImage} class="ew-header-centered__logo" /> : siteName}
       </a>
 

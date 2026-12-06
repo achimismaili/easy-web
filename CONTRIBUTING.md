@@ -15,6 +15,12 @@ Thank you for contributing to easy-web.
 - **Changesets** required for any user-visible change — `pnpm changeset` generates the required file.
 - Code must pass build and tests.
 
+Feature review starts with the [upgradeability-first standards](apps/docs/src/content/docs/architecture/index.mdx#upgradeability-first-standards):
+preserve compatible consumer upgrades, extensible typed content contracts and
+removable add-ons before optimizing generated-site completeness. When changing
+those boundaries, validate an unchanged older consumer after a dependency update,
+not just newly generated output. Record any unverified upgrade path explicitly.
+
 ## Toolchain
 
 - **Node.js 24** is the recommended baseline. The root `package.json` pins it for [Volta](https://volta.sh), so `node` resolves to it inside the repository.
@@ -33,6 +39,11 @@ CI runs two lanes, both defined in `.github/workflows/ci.yml`:
 - **Compatibility**: packs `core`, `cms-adapters` and the five compatibility packages, installs the tarballs into an isolated consumer and builds a static site on Node.js 22 with Astro 6 and on Node.js 24 with Astro 7. The harness is `scripts/packed-consumer-compat.mjs`, and the `packed-consumer` job pins the exact versions.
 
 Run the workspace lane before you open a PR. If you change exports, peer ranges or published files, also reproduce the compatibility lane locally: `node scripts/packed-consumer-compat.mjs --astro <version> --node <minimum>`, using a pairing from the `packed-consumer` matrix.
+
+The CLI runs its integration test files serially: they launch real Astro builds,
+Git processes and, on Windows, repeated PowerShell target-safety checks. Other
+workspace packages retain their normal parallelism. Use the default `pnpm test`
+command without warning suppression or increased timeouts.
 
 `pnpm compat:cli-minimum` packs the CLI and its recipe owners, runs the installed
 CLI with `create --no-install --json`, and installs the generated sites outside

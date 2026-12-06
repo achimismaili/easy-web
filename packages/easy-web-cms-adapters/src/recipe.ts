@@ -5,8 +5,62 @@ import {
 } from '@easy-web/core/contracts';
 import type { RecipeMetadata } from '@easy-web/core/recipes';
 import { buildDecapConfig } from './content/decap-config.js';
-import { defineContentType } from './content/define.js';
+import { defineContentType, defineSingleton } from './content/define.js';
 import { fieldsForTraits } from './content/trait-field-sets.js';
+import { field } from './content/fields.js';
+import { fieldSets } from './content/field-sets.js';
+import type { ContentTypeDef } from './content/types.js';
+import type { FieldDef } from './content/types.js';
+import { buildSchemaDecapConfig } from './content/schema-config.js';
+
+export interface EditableSiteEditorSchemas {
+  readonly page: z.ZodType;
+  readonly home: z.ZodType;
+  readonly site: z.ZodType;
+  readonly navigation: z.ZodType;
+}
+export type EditableSiteEditorFields = Partial<Record<keyof EditableSiteEditorSchemas, readonly FieldDef[]>>;
+
+/** Editor metadata is separate from the core/site schemas that validate stored content. */
+export function buildEditableSiteDecapConfig(
+  schemas: EditableSiteEditorSchemas, locales: readonly [string, ...string[]], rawOptions: unknown,
+  extensions: EditableSiteEditorFields = {},
+) {
+  const options = cmsSiteOptionsSchema.parse(rawOptions);
+  const en = options.uiLocale === 'en';
+  const page = defineContentType({
+    name: 'site_pages', label: en ? 'Pages' : 'Seiten', folder: 'src/site-content/pages',
+    locales, slug: '{{slug}}', fields: [
+      ...fieldsForTraits(['title', 'slug', 'summary', 'body'], { uiLocale: options.uiLocale }),
+      ...(locales.length === 1 ? [field.hidden('locale', { default: locales[0] })] : []),
+      ...(extensions.page ?? []),
+    ],
+  });
+  return buildSchemaDecapConfig({
+    backend: { name: 'azure', repo: options.backend.repo, tenant_id: options.backend.tenantId, app_id: options.backend.appId, branch: options.backend.branch },
+    mediaFolder: options.mediaRoots[0]!, publicFolder: `/${options.mediaRoots[0]!}`, locale: options.uiLocale,
+    contentTypes: [{ schema: schemas.page, definition: page }],
+    singletons: [
+      ...locales.map(locale => ({
+        schema: schemas.home,
+        definition: defineSingleton({
+          name: `home_${locale}`, label: `${en ? 'Homepage' : 'Startseite'} (${locale.toUpperCase()})`,
+          file: `src/site-content/home/${locale}.md`,
+          fields: [...fieldsForTraits(['title', 'summary', 'body'], { uiLocale: options.uiLocale }), ...(extensions.home ?? [])],
+        }),
+      })),
+      { schema: schemas.site, definition: defineSingleton({
+        name: 'site', label: en ? 'Site settings' : 'Seiteneinstellungen', file: 'src/site-content/settings/site.json',
+        fields: [field.hidden('kind', { default: 'site' }), ...fieldSets.siteSettings({ uiLocale: options.uiLocale }), ...(extensions.site ?? [])],
+      }) },
+      { schema: schemas.navigation, definition: defineSingleton({
+        name: 'navigation', label: 'Navigation', file: 'src/site-content/settings/navigation.json',
+        fields: [field.hidden('kind', { default: 'navigation' }), ...fieldSets.navigation(locales, { uiLocale: options.uiLocale }), ...(extensions.navigation ?? [])],
+      }) },
+    ],
+    singletonsLabel: en ? 'Site settings' : 'Seiteneinstellungen',
+  });
+}
 
 export const CMS_MEDIA_RECIPE_ID = 'cms.decap-media';
 const cmsMediaRuntimeRange = '^1.6.0';
@@ -68,16 +122,39 @@ function runtimeDefinitions(options: CmsMediaRecipeOptions) {
 }
 
 /** Build the editor from the same trait selections as the page collections, without another schema owner. */
-export function buildContentCompositionDecapConfig(rawComposition: unknown, rawOptions: unknown) {
+export function buildContentCompositionDecapConfig(rawComposition: unknown, rawOptions: unknown, siteEditing: { readonly editablePages?: boolean } = {}) {
   const composition = contentCompositionSchema.parse(rawComposition);
   const options = cmsSiteOptionsSchema.parse(rawOptions);
   const selected = composition.contentTypes.filter((type) => type.bindings.includes('cms-admin'));
-  if (!selected.length) throw new Error('CMS generation requires at least one cms-admin content binding');
-  const definitions = runtimeDefinitions({ ...options, composition: { ...composition, contentTypes: selected } });
+  if (!selected.length && !siteEditing.editablePages) throw new Error('CMS generation requires at least one cms-admin content binding');
+  const definitions: ContentTypeDef[] = runtimeDefinitions({ ...options, composition: { ...composition, contentTypes: selected } });
+  const locales = composition.contentLocales;
+  const en = options.uiLocale === 'en';
+  const pageFields = fieldsForTraits(['title', 'slug', 'summary', 'body'], { uiLocale: options.uiLocale });
+  const singletons = siteEditing.editablePages ? [
+    ...locales.map((locale) => defineSingleton({
+      name: `home_${locale}`, label: `${en ? 'Homepage' : 'Startseite'} (${locale.toUpperCase()})`,
+      file: `src/site-content/home/${locale}.md`,
+      fields: fieldsForTraits(['title', 'summary', 'body'], { uiLocale: options.uiLocale }),
+    })),
+    defineSingleton({
+      name: 'site', label: en ? 'Site settings' : 'Seiteneinstellungen', file: 'src/site-content/settings/site.json',
+      fields: [field.hidden('kind', { default: 'site' }), ...fieldSets.siteSettings({ uiLocale: options.uiLocale })],
+    }),
+    defineSingleton({
+      name: 'navigation', label: 'Navigation', file: 'src/site-content/settings/navigation.json',
+      fields: [field.hidden('kind', { default: 'navigation' }), ...fieldSets.navigation(locales, { uiLocale: options.uiLocale })],
+    }),
+  ] : [];
+  if (siteEditing.editablePages) definitions.push(defineContentType({
+    name: 'site_pages', label: en ? 'Pages' : 'Seiten', folder: 'src/site-content/pages',
+    locales, slug: '{{slug}}', fields: pageFields,
+  }));
   const config = buildDecapConfig({
     backend: { name: 'azure', repo: options.backend.repo, tenant_id: options.backend.tenantId, app_id: options.backend.appId, branch: options.backend.branch },
     mediaFolder: options.mediaRoots[0]!, publicFolder: `/${options.mediaRoots[0]!}`,
-    locale: options.uiLocale, contentTypes: definitions,
+    locale: options.uiLocale, contentTypes: definitions, singletons,
+    ...(siteEditing.editablePages ? { singletonsLabel: en ? 'Site settings' : 'Seiteneinstellungen' } : {}),
   });
   if (composition.contentLocales.length < 2) return config;
   return {

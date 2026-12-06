@@ -1,11 +1,75 @@
 import { describe, expect, it } from 'vitest';
-import { buildDecapConfig, defineContentType, defineSingleton, field, toDecapCollections, toDecapFiles } from '../index.js';
-import type { DecapCollection } from '../index.js';
+import { buildDecapConfig, buildSchemaDecapConfig, defineContentType, defineSingleton, field, toDecapCollections, toDecapFiles } from '../index.js';
+import { z } from 'astro/zod';
+import type { DecapCollection, FieldDef } from '../index.js';
 
 const backend = { name: 'azure', repo: 'o/p/r', tenant_id: 't', app_id: 'a' } as const;
 const globals = { mediaFolder: 'src/assets/images', publicFolder: '/src/assets/images' };
 const title = field.string('title', { label: 'Titel' });
 const required = (f: { required?: boolean }): boolean => f.required !== false;
+
+describe('schema-authoritative editor mapping', () => {
+    const schema = z.object({
+        title: z.string().min(1),
+        capacity: z.number().int().min(0).max(1000).optional(),
+        date: z.iso.date().optional(),
+    }).strict();
+    const fields = [title, field.number('capacity', { label: 'Capacity', required: false }),
+        field.date('date', { label: 'Date', required: false })];
+    const config = (source: z.ZodType = schema, mapped: readonly FieldDef[] = fields) => buildSchemaDecapConfig({
+        backend, ...globals, contentTypes: [{ schema: source,
+            definition: defineContentType({ name: 'pages', label: 'Pages', folder: 'src/content/pages', fields: mapped }) }],
+    });
+    it('derives integer bounds and date-only validation without making the editor the schema owner', () => {
+        expect(config().collections[0]).toMatchObject({ fields: [
+            { name: 'title', widget: 'string' }, { name: 'capacity', min: 0, max: 1000 },
+            { name: 'date', widget: 'datetime', format: 'YYYY-MM-DD', time_format: false },
+        ] });
+        expect(schema.safeParse({ title: 'Valid', capacity: 1.5 }).success).toBe(false);
+        expect(schema.safeParse({ title: 'Valid', date: '2025-02-29' }).success).toBe(false);
+        expect(schema.safeParse({ title: 'Valid', date: null }).success).toBe(false);
+    });
+    it('rejects missing, undeclared and mismatched mappings explicitly', () => {
+        expect(() => config(schema, [title])).toThrow('capacity": editor mapping is missing');
+        expect(() => config(schema, [...fields, field.string('unknown', { label: 'Unknown' })])).toThrow('unknown": editor field is not declared');
+        expect(() => config(schema, [title, field.string('capacity', { label: 'Wrong' }), fields[2]!])).toThrow('capacity": required/optional');
+        expect(() => config(schema, [title, field.number('capacity', { label: 'Wrong', required: false, min: 1 }), fields[2]!])).toThrow('capacity": editor minimum');
+    });
+    it('keeps custom refinements authoritative at build time even when editor checks cannot express them', () => {
+        const custom = schema.extend({ title: z.string().min(1).refine(value => value === 'Approved') });
+        expect(config(custom).collections).toHaveLength(1);
+        expect(custom.safeParse({ title: 'Unapproved' }).success).toBe(false);
+        const explicit = buildDecapConfig({ backend, ...globals,
+            contentTypes: [defineContentType({ name: 'pages', label: 'Pages', folder: 'src/content/pages', fields })] });
+        expect(explicit.collections).toHaveLength(1);
+        expect(custom.safeParse({ title: 'Unapproved' }).success).toBe(false);
+    });
+    it.each([true, false])('maps boolean required=%s without changing the legacy builder', required => {
+        const property = required ? z.boolean() : z.boolean().optional();
+        const source = z.object({ title: z.string(), featured: property }).strict();
+        const featured = field.boolean('featured', { label: 'Featured' });
+        const output = config(source, [title, featured]).collections[0];
+        expect(output).toMatchObject({ fields: [{ name: 'title' },
+            { name: 'featured', widget: 'boolean', required, default: false }] });
+        expect(featured.decap.required).toBe(false);
+        expect(source.safeParse({ title: 'Title', featured: false }).success).toBe(true);
+        expect(source.safeParse({ title: 'Title' }).success).toBe(!required);
+        expect(() => config(source, [title, field.string('featured', { label: 'Wrong', required })])).toThrow('expected a boolean widget');
+        expect(() => config(z.object({ title: z.string(), featured: z.string().optional() }).strict(),
+            [title, featured])).toThrow('defaults require explicit');
+    });
+    it('rejects unsupported roots and ambiguous collection/singleton mappings', () => {
+        expect(() => config(schema.default({ title: 'Default' }))).toThrow('schema defaults');
+        expect(() => config(z.object({ title: z.string() }))).toThrow('expected a strict object');
+        expect(() => config(z.object({ title: z.string() }).strict().describe('Root'))).toThrow('unsupported exported constraint description');
+        const definition = defineContentType({ name: 'pages', label: 'Pages', folder: 'pages', fields: [title] });
+        const mapping = { schema: z.object({ title: z.string() }).strict(), definition };
+        expect(() => buildSchemaDecapConfig({ backend, ...globals, contentTypes: [mapping, mapping] })).toThrow('duplicate collection');
+        const singleton = { schema: mapping.schema,
+            definition: defineSingleton({ name: 'settings', label: 'Settings', file: 'settings.json', fields: [title] }) };
+        expect(() => buildSchemaDecapConfig({ backend, ...globals, contentTypes: [], singletons: [singleton, singleton] })).toThrow('duplicate singleton');
+    });
+});
 
 describe('toDecapCollections', () => {
     it('returns one collection with the format mapping and passthroughs', () => {

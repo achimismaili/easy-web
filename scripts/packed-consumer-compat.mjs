@@ -167,6 +167,20 @@ try {
       await run(`${testCase} install`, consumer, 'pnpm', ['install', '--strict-peer-dependencies', '--lockfile=false']);
       await run(`${testCase} installed versions`, consumer, 'pnpm', ['list', '--depth', '0']);
       await assertPackages(testCase, consumer, archives);
+      await run(`${testCase} editable schema/editor APIs`, consumer, process.execPath, ['--input-type=module', '-e', `
+        import assert from 'node:assert/strict';
+        import { z } from 'astro/zod';
+        import { createEditableSiteSchemas } from '@easy-web/core/contracts';
+        import { buildEditableSiteDecapConfig, field } from '@easy-web/cms-adapters';
+        const base = createEditableSiteSchemas(['en'], 'en');
+        const schemas = { ...base, page: base.page.extend({ capacity: z.number().int().min(0).max(1000).optional() }) };
+        const config = buildEditableSiteDecapConfig(schemas, ['en'], {
+          backend: { repo: 'EXAMPLE/NOT-LIVE', tenantId: 'PUBLIC_PLACEHOLDER', appId: 'PUBLIC_PLACEHOLDER' },
+          mediaRoots: ['src/assets/images'],
+        }, { page: [field.number('capacity', { label: 'Capacity', required: false })] });
+        assert.equal(config.collections[0].fields.find(field => field.name === 'capacity').max, 1000);
+        assert.equal(schemas.page.safeParse({ title: 'Title', summary: 'Summary', slug: 'example', capacity: 1.5 }).success, false);
+      `]);
       await run(`${testCase} Astro version`, consumer, process.execPath, ['-e', `const actual=require('./node_modules/astro/package.json').version;if(actual!=='${options.astro}')throw new Error('expected Astro ${options.astro}, installed '+actual);console.log('Installed Astro '+actual)`]);
       await run(`${testCase} CLI exclusion`, consumer, process.execPath, ['-e', "const fs=require('node:fs');if(fs.existsSync('node_modules/@easy-web/cli'))throw new Error('@easy-web/cli must not be installed')"]);
       await run(`${testCase} build`, consumer, 'pnpm', ['build']);

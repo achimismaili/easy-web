@@ -10,6 +10,52 @@
 - **Publishes to**: npm public registry. Packages namespaced `@easy-web/*`.
 - **Consumed by**: every instance repo (`dev.ismaili.de`, `harleyrentflorida.de`, future sites).
 
+## Upgradeability-first acceptance criteria
+
+**Upgradeability is the first priority, before completeness of generated output
+or resemblance to a migrated site.** The CLI establishes maintainable architecture,
+not a finished website. Developers still own content, customization, integration
+configuration, dependency updates and deployment.
+
+- Within a supported stable major, preserve public imports, component contracts,
+  supported content and documented behavior in minor/patch releases. New
+  requirements, removed paths or changed field semantics are breaking changes;
+  major changes need explicit migration guidance. State pre-1.0 policies separately.
+- Keep reusable behavior package-owned. Generate thin site configuration,
+  composition and typed mappings, not copies of shared algorithms that cannot
+  receive fixes through dependency updates. Create-only semantics do not excuse
+  requiring regeneration for ordinary upgrades.
+- Reuse and explicitly extend core entity/capability contracts across storage,
+  schemas, CMS and UI controls. Keep typed property semantics consistent for
+  sorting, filtering and grouping; restricted CLI profiles must not limit the
+  framework. Do not silently discard extension fields or introduce a competing
+  model tailored to one site.
+- For the editable-site profile, core/site schemas remain authoritative at build
+  time and CMS-independent. Editor checks are a documented supported subset:
+  custom refinements may allow a save that later fails the build. Keep editor
+  metadata adapter-owned, document explicit custom configuration warnings, and
+  never disable core validation or inspect Zod internals to imply equivalence.
+- Keep non-core integrations explicitly selectable and removable after creation.
+  Removing one may remove its own wiring, but must not require rewriting unrelated
+  core contracts. Allow third-party implementations through public interfaces.
+- Apply the same contract, design-pattern and upgrade standards to shared/premium
+  components. Prefer a local component for a narrow exception. Dataverse,
+  SharePoint and exchange-format mappings are concrete adapter work, not a promise
+  of universal compatibility or a reason for speculative core abstractions.
+- Before accepting any feature (including Party200 migration work), assess
+  upgradeability, extension boundaries, add/remove behavior and benefit versus
+  complexity/technical debt. Verify changed compatibility boundaries with an
+  unchanged older consumer upgraded through dependencies; fresh generation alone
+  is not upgrade evidence. Simplify, defer or keep local anything that fails.
+- A justified artifact-specific upgrade exception must name its supported boundary,
+  rationale and exact manual action in both the how-to and upgrade documentation.
+  Do not treat exceptions as permission to weaken ordinary compatible upgrades or
+  copy reusable algorithms into sites without a maintainable ownership boundary.
+
+These are required standards, not evidence that every existing profile meets them.
+See [Upgradeability-first standards](apps/docs/src/content/docs/architecture/index.mdx#upgradeability-first-standards)
+for responsibilities and the review gate. Ecosystem-wide ADRs remain in `websites/`.
+
 ## Ecosystem context
 
 This repo is **one of several siblings** in the ismaili.de web ecosystem. All repos live under `E:\code\it-ci\` in this workspace:

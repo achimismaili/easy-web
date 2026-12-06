@@ -1,13 +1,29 @@
 import { z } from 'astro/zod';
 import type { RecipeMetadata } from './types.js';
 import type { NavItem } from '../contracts/types.js';
+import { editableHomePage, editableSiteFiles } from './editable-site.js';
+import type { RecipeOutputContribution } from './schema.js';
+import { shellThemeSchema, shellThemeCss } from './shell-theme.js';
+import { formatLocaleSchema } from '../i18n/locale-inputs.js';
 
 export const SHELL_RECIPE_ID = 'site.shell';
 
 const shellOptionsSchema = z.strictObject({
     siteName: z.string().min(1).default('Example Site'),
+    siteUrl: z.string().url().refine((value) => {
+        if (!URL.canParse(value)) return false;
+        const url = new URL(value);
+        return /^https?:\/\//i.test(value) && !url.username && !url.password && !url.search && !url.hash;
+    }, 'Expected an absolute HTTP(S) site URL without credentials, query or fragment').optional(),
     defaultLocale: z.string().default('en'),
     noIndex: z.boolean().default(false),
+    editablePages: z.boolean().optional(),
+    theme: shellThemeSchema.optional(),
+    headerVariant: z.enum(['standard', 'centered', 'hide-on-scroll', 'flyout']).optional(),
+}).superRefine((options, context) => {
+    if (options.editablePages && !formatLocaleSchema.safeParse(options.defaultLocale).success) {
+        context.addIssue({ code: 'custom', path: ['defaultLocale'], message: 'Editable pages require a supported formatting locale' });
+    }
 });
 
 export type ShellRecipeOptions = z.infer<typeof shellOptionsSchema>;
@@ -23,6 +39,8 @@ export interface ShellConfiguration {
     readonly navigationByLocale?: Readonly<Record<string, readonly NavItem[]>>;
     readonly localizedPaths?: readonly Readonly<Record<string, string>>[];
     readonly publicationGating?: boolean;
+    readonly contentCollections?: boolean;
+    readonly reservedPageRoutes?: readonly string[];
 }
 
 function astroConfig(options: ShellRecipeOptions, configuration: ShellConfiguration): string {
@@ -41,14 +59,16 @@ function astroConfig(options: ShellRecipeOptions, configuration: ShellConfigurat
         : `easyWebSeo({ noIndex: ${options.noIndex ? 'true' : 'false'} })`;
     return `import { defineConfig } from 'astro/config';
 import easyWebSeo from '@easy-web/core/seo';
+${options.editablePages ? "import { editableSiteIntegration } from '@easy-web/core/contracts';" : ''}
 ${(configuration.imports ?? []).join('\n')}
 
 export default defineConfig({
-  site: ${JSON.stringify(PLACEHOLDER_SITE_URL)},
+  site: ${JSON.stringify(options.siteUrl ?? PLACEHOLDER_SITE_URL)},
   ${configuration.markdownProcessor ? `markdown: { processor: ${configuration.markdownProcessor} },` : ''}
   ${multilingual ? `i18n: { defaultLocale: ${JSON.stringify(options.defaultLocale)}, locales: ${JSON.stringify(locales)} },` : ''}
   integrations: [
     ${seoConfig},
+    ${options.editablePages ? 'editableSiteIntegration(),' : ''}
     ${configuration.publicationGating ? `{
       name: 'easy-web-publication-instant',
       hooks: {
@@ -80,13 +100,16 @@ const pnpmWorkspace = `allowBuilds:
 
 function baseLayout(options: ShellRecipeOptions, navigation: readonly NavItem[], configuration: ShellConfiguration): string {
     const locales = configuration.contentLocales;
+    const header = { standard: 'Header', centered: 'HeaderCentered', 'hide-on-scroll': 'HeaderHideOnScroll', flyout: 'HeaderFlyout' }[options.headerVariant ?? 'standard'];
     if (locales && locales.length > 1) {
         return `---
 import PageShell from '@easy-web/core/components/PageShell.astro';
-import Header from '@easy-web/core/components/Header.astro';
+import Header from '@easy-web/core/components/${header}.astro';
 import Footer from '@easy-web/core/components/Footer.astro';
 import SeoHead from '@easy-web/core/components/SeoHead.astro';
 import '@easy-web/core/styles/tokens.css';
+${options.theme ? "import '../styles/site.css';" : ''}
+${options.editablePages ? "import { readSiteSettings, siteBasePath } from '../lib/site';" : ''}
 
 interface Props {
   title: string;
@@ -98,12 +121,12 @@ interface Props {
   alternateHref?: string;
 }
 const { title, description, image, locale = ${JSON.stringify(options.defaultLocale)}, basePath: configuredBasePath, alternates = [], alternateHref } = Astro.props;
-const siteName = ${JSON.stringify(options.siteName)};
+${!options.editablePages ? `const siteName = ${JSON.stringify(options.siteName)};` : ''}
 const currentLang = locale;
 const locales = ${JSON.stringify(locales)};
-const navigationByLocale: Record<string, { label: string; href: string }[]> = ${JSON.stringify(configuration.navigationByLocale ?? { [options.defaultLocale]: navigation })};
-const basePath = configuredBasePath ?? import.meta.env.BASE_URL.replace(/\\/$/, '');
-const navItems = (navigationByLocale[currentLang] ?? []).map((item) => ({ ...item, href: basePath + item.href }));
+${!options.editablePages ? `const navigationByLocale: Record<string, { label: string; href: string }[]> = ${JSON.stringify(configuration.navigationByLocale ?? { [options.defaultLocale]: navigation })};` : ''}
+const basePath = configuredBasePath ?? ${options.editablePages ? 'siteBasePath' : "import.meta.env.BASE_URL.replace(/\\/$/, '')"};
+${options.editablePages ? 'const { siteName, navItems, legalLinks, skipLabel } = await readSiteSettings(currentLang, basePath);' : 'const navItems = (navigationByLocale[currentLang] ?? []).map((item) => ({ ...item, href: basePath + item.href }));'}
 const languageHref = alternateHref
   ? new URL(alternateHref, Astro.site ?? new URL(${JSON.stringify(PLACEHOLDER_SITE_URL)})).pathname
   : undefined;
@@ -117,7 +140,7 @@ const languageHref = alternateHref
       pathname={Astro.url.pathname} locale={currentLang} siteName={siteName} alternates={alternates} />
   </head>
   <body>
-    <PageShell lang={currentLang}>
+    <PageShell lang={currentLang}${options.editablePages ? ' skipLabel={skipLabel}' : ''}>
       <Header
         slot="header"
         lang={currentLang}
@@ -130,10 +153,10 @@ const languageHref = alternateHref
         locales={locales}
       />
       <slot />
-      <Footer slot="footer" lang={currentLang} siteName={siteName} legalLinks={[
+      <Footer slot="footer" lang={currentLang} siteName={siteName} legalLinks={${options.editablePages ? 'legalLinks' : `[
         { label: currentLang === 'de' ? 'Impressum (Beispiel)' : 'Imprint (sample)', href: basePath + '/imprint' },
         { label: currentLang === 'de' ? 'Datenschutz (Beispiel)' : 'Privacy (sample)', href: basePath + '/privacy' },
-      ]} />
+      ]`}} />
     </PageShell>
   </body>
 </html>
@@ -141,10 +164,12 @@ const languageHref = alternateHref
     }
     return `---
 import PageShell from '@easy-web/core/components/PageShell.astro';
-import Header from '@easy-web/core/components/Header.astro';
+import Header from '@easy-web/core/components/${header}.astro';
 import Footer from '@easy-web/core/components/Footer.astro';
 import SeoHead from '@easy-web/core/components/SeoHead.astro';
 import '@easy-web/core/styles/tokens.css';
+${options.theme ? "import '../styles/site.css';" : ''}
+${options.editablePages ? "import { readSiteSettings, siteBasePath } from '../lib/site';" : ''}
 
 interface Props {
   title: string;
@@ -152,9 +177,10 @@ interface Props {
   image?: string;
 }
 const { title, description, image } = Astro.props;
-const siteName = ${JSON.stringify(options.siteName)};
+${!options.editablePages ? `const siteName = ${JSON.stringify(options.siteName)};` : ''}
 const currentLang = ${JSON.stringify(options.defaultLocale)};
-const navItems = ${JSON.stringify([{ label: options.defaultLocale === 'de' ? 'Startseite' : 'Home', href: '/' }, ...navigation])};
+${options.editablePages ? `const basePath = siteBasePath;
+const { siteName, navItems, legalLinks, skipLabel } = await readSiteSettings(currentLang, basePath);` : `const navItems = ${JSON.stringify([{ label: options.defaultLocale === 'de' ? 'Startseite' : 'Home', href: '/' }, ...navigation])};`}
 ---
 <!doctype html>
 <html lang=${JSON.stringify(options.defaultLocale)}>
@@ -165,7 +191,7 @@ const navItems = ${JSON.stringify([{ label: options.defaultLocale === 'de' ? 'St
       pathname={Astro.url.pathname} locale={currentLang} siteName={siteName} />
   </head>
   <body>
-    <PageShell lang={currentLang}>
+    <PageShell lang={currentLang}${options.editablePages ? ' skipLabel={skipLabel}' : ''}>
       <Header
         slot="header"
         lang={currentLang}
@@ -173,14 +199,14 @@ const navItems = ${JSON.stringify([{ label: options.defaultLocale === 'de' ? 'St
         navItems={navItems}
         currentLang={currentLang}
         pathname={Astro.url.pathname}
-        brandHref="/"
+        brandHref=${options.editablePages ? "{basePath + '/'}" : '"/"'}
         locales={[currentLang]}
       />
       <slot />
-      <Footer slot="footer" lang={currentLang} siteName={siteName} legalLinks={[
+      <Footer slot="footer" lang={currentLang} siteName={siteName} legalLinks={${options.editablePages ? 'legalLinks' : `[
         { label: 'Imprint (sample)', href: '/imprint' },
         { label: 'Privacy (sample)', href: '/privacy' },
-      ]} />
+      ]`}} />
     </PageShell>
   </body>
 </html>
@@ -252,15 +278,19 @@ export function buildShellFiles(rawOptions: unknown, navigation: readonly NavIte
     const options = shellOptionsSchema.parse(rawOptions ?? {});
     const locales = configuration.contentLocales;
     const multilingual = !!locales && locales.length > 1;
+    const runtimeRange = options.editablePages || (options.headerVariant && options.headerVariant !== 'standard') ? '^1.16.0' : '^1.5.0';
+    const home = (locale: string) => options.editablePages
+        ? editableHomePage(options, locale, locales ?? [options.defaultLocale])
+        : multilingual ? localizedHomePage(options, locale, locales!) : homePage(options);
     return [
         { path: 'astro.config.mjs', content: astroConfig(options, configuration) },
-        { path: 'package.json', content: packageJsonFragment },
+        { path: 'package.json', content: packageJsonFragment.replace('"@easy-web/core": "^1.5.0"', `"@easy-web/core": "${runtimeRange}"`) },
         { path: 'pnpm-workspace.yaml', content: pnpmWorkspace },
         { path: 'src/layouts/Base.astro', content: baseLayout(options, navigation, configuration) },
-        { path: 'src/pages/index.astro', content: multilingual ? localizedHomePage(options, options.defaultLocale, locales!) : homePage(options) },
+        { path: 'src/pages/index.astro', content: home(options.defaultLocale) },
         ...(multilingual ? locales!.slice(1).map((locale) => ({
             path: `src/pages/${locale}/index.astro`,
-            content: localizedHomePage(options, locale, locales!),
+            content: home(locale),
         })) : []),
         { path: 'src/pages/404.astro', content: notFoundPage(options) },
         { path: 'src/lib/localized-paths.ts', content: multilingual
@@ -268,6 +298,8 @@ export function buildShellFiles(rawOptions: unknown, navigation: readonly NavIte
             : localizedPaths },
         { path: 'tsconfig.json', content: `${JSON.stringify({ extends: 'astro/tsconfigs/strict', include: ['.astro/types.d.ts', '**/*'], exclude: ['dist'] }, null, 2)}\n` },
         { path: '.gitignore', content: gitignore },
+        ...(options.editablePages ? editableSiteFiles(options, navigation, configuration) : []),
+        ...(options.theme ? [{ path: 'src/styles/site.css', content: shellThemeCss(options.theme) }] : []),
     ];
 }
 
@@ -296,5 +328,25 @@ export const shellRecipe = {
     validators: [],
     generate: (context: { options?: unknown }) => ({ files: buildShellFiles(context.options) }),
 } satisfies RecipeMetadata<ShellRecipeOptions>;
+
+/** Declare configurable files from admitted options before the composer validates ownership. */
+export function createShellRecipe(rawOptions: unknown = {}, navigation: readonly NavItem[] = [], configuration: ShellConfiguration = {}): RecipeMetadata<ShellRecipeOptions> {
+    const options = shellOptionsSchema.parse(rawOptions);
+    const declared = new Set(shellRecipe.outputContributions.map(({ target, kind }) => kind === 'route'
+        ? target.endsWith('/') ? `src/pages${target}index.astro` : `src/pages${target}.astro` : target));
+    const extra: RecipeOutputContribution[] = buildShellFiles(options, navigation, configuration)
+        .filter(({ path }) => !declared.has(path))
+        .map(({ path }, index) => ({
+            kind: path.startsWith('src/pages/') ? 'route' : 'file',
+            id: /^src\/pages\/[^/]+\/index\.astro$/.test(path) ? `shell.home.${path.split('/')[2]}` : `shell.configured.${index}`,
+            target: path.startsWith('src/pages/') ? path.slice('src/pages'.length).replace(/index\.astro$/, '').replace(/\.astro$/, '') : path,
+        }));
+    return {
+        ...shellRecipe,
+        compatibleRuntimeRange: options.editablePages || (options.headerVariant && options.headerVariant !== 'standard') ? '^1.16.0' : shellRecipe.compatibleRuntimeRange,
+        outputContributions: [...shellRecipe.outputContributions, ...extra],
+        generate: ({ options }) => ({ files: buildShellFiles(options, navigation, configuration) }),
+    };
+}
 
 export default shellRecipe;

@@ -426,7 +426,11 @@ overrides must preserve this order so keyboard focus is not obscured.
 | `logo` | `string \| Image` | no |
 | `navId` | `string` | no |
 | `locales` | `readonly string[]`; one entry hides the language switch | no |
-| `brandHref` | `string` (`Header` only) | no |
+| `brandHref` | `string`; explicit brand link for every variant | no |
+
+Omission retains each variant's locale-based link. Generated shells set an
+explicit brand link so a single-locale site and an Astro base path keep working
+when selecting another header variant.
 
 **`Footer`** (L): copyright, legal links and optional link columns. A named `actions` slot renders after the legal links.
 

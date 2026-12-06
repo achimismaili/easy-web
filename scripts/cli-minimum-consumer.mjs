@@ -564,15 +564,56 @@ async function consumeBilingualOrderedContent(root, cli, archives, versions) {
   process.stdout.write(`bilingual-ordered-content: packed local CLI/core/CMS ${versions['@easy-web/core']}; localized ordering, CMS and SEO asserted\n`);
 }
 
+async function consumeEditableWithoutCms(root, cli, archives, versions, lightbox) {
+  const target = join(root, lightbox ? 'editable-lightbox' : 'editable-shell');
+  const config = {
+    target, recipes: {
+      shell: { editablePages: true },
+      ...(lightbox ? { content: { presentation: { entries: { photosLayout: 'lightbox' } } } } : {}),
+    },
+    ...(lightbox ? { composition: { contentLocales: ['en'], contentTypes: [{
+      id: 'entries', labels: { en: 'Entries' }, routes: { en: '/entries/' },
+      traits: ['title', 'slug', 'photos', 'body'], bindings: ['list', 'detail'],
+    }] } } : {}),
+  };
+  const configPath = join(root, `${lightbox ? 'editable-lightbox' : 'editable-shell'}.json`);
+  await writeJson(configPath, config);
+  await run(root, process.execPath, [cli, 'create', '--config', configPath, '--no-install', '--json']);
+  const manifest = await readJson(join(target, 'package.json'));
+  assert.equal(manifest.dependencies['@easy-web/core'], '^1.16.0');
+  assert.equal(manifest.dependencies['@easy-web/cms-adapters'], undefined);
+  const archive = `file:${join(archives, `easy-web-core-${versions['@easy-web/core']}.tgz`).replaceAll('\\', '/')}`;
+  await writeJson(join(target, 'package.json'), {
+    ...manifest, dependencies: { ...manifest.dependencies, '@easy-web/core': archive },
+    pnpm: { overrides: { '@easy-web/core': archive } },
+  });
+  await install(target);
+  await installedPackage(target, '@easy-web/core', versions['@easy-web/core']);
+  assert((await run(target, process.execPath, [pnpm, 'typecheck'])).includes('0 errors'));
+  await run(target, process.execPath, [pnpm, 'build']);
+  assert((await readFile(join(target, 'dist', 'example', 'index.html'), 'utf8')).includes('Example page'));
+  if (lightbox) {
+    assert((await readFile(join(target, 'dist', 'entries', 'example', 'index.html'), 'utf8')).includes('data-lightbox-root'));
+  }
+  process.stdout.write(`editable${lightbox ? '-lightbox' : '-shell'}: declared core floor1.16.0; isolated packed candidate ${versions['@easy-web/core']} without CMS passed (1.16.0 not published)\n`);
+}
+
 const root = await mkdtemp(join(tmpdir(), 'easy-web-cli-minimum-'));
 try {
   process.stdout.write(`CLI minimum-runtime consumers on Node ${process.versions.node}\n`);
   const { cli, tool, archives, versions } = await generator(root);
-  for (const profile of profiles) await consume(root, cli, profile);
-  await consumeMediaRecipe(root, tool);
-  await consumeOptionalImagesWithCms(root, cli, archives, versions);
-  await consumeOrderedContent(root, cli, archives, versions);
-  await consumeBilingualOrderedContent(root, cli, archives, versions);
+  if (process.argv.includes('--editable-only')) {
+    await consumeEditableWithoutCms(root, cli, archives, versions, false);
+    await consumeEditableWithoutCms(root, cli, archives, versions, true);
+  } else {
+    for (const profile of profiles) await consume(root, cli, profile);
+    await consumeMediaRecipe(root, tool);
+    await consumeOptionalImagesWithCms(root, cli, archives, versions);
+    await consumeOrderedContent(root, cli, archives, versions);
+    await consumeBilingualOrderedContent(root, cli, archives, versions);
+    await consumeEditableWithoutCms(root, cli, archives, versions, false);
+    await consumeEditableWithoutCms(root, cli, archives, versions, true);
+  }
 } finally {
   await rm(root, { recursive: true, force: true });
 }

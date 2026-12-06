@@ -226,7 +226,7 @@ describe('generated-project matrix: real astro check + build on createSite outpu
         backend: cmsOptions.backend, mediaRoots: ['src/assets/images'], uiLocale: 'en',
     };
 
-    it('renders optional covers safely and accepts both markdown and CMS image shapes', async () => {
+    it.each([false, true])('renders optional covers and photo lightboxes with fallback=%s', async (fallback) => {
         const target = join(root, 'optional-images');
         const composition = {
             contentLocales: ['en'],
@@ -236,7 +236,10 @@ describe('generated-project matrix: real astro check + build on createSite outpu
                 bindings: ['list', 'detail', 'cms-admin'],
             }],
         };
-        await createSite(parseCreateConfig({ target, composition, recipes: { cms: editorOptions } }), undefined, { install: false });
+        await createSite(parseCreateConfig({ target, composition, recipes: {
+            cms: editorOptions,
+            ...(fallback ? { content: { presentation: { entries: { photosLayout: 'lightbox', imageFallback: 'first-photo' } } } } : {}),
+        } }), undefined, { install: false });
         const fixture = await mkdtemp(join(contentPackage, '.matrix-fixture-'));
         try {
             for (const entry of await readdir(target)) {
@@ -249,7 +252,7 @@ describe('generated-project matrix: real astro check + build on createSite outpu
             const photo = { src: cover.src, alt: 'Gallery only' };
             for (const [slug, image, photos] of [
                 ['missing', undefined, [photo]], ['empty', [], undefined], ['cleared', null, undefined],
-                ['object', cover, undefined], ['editor', [cover], undefined],
+                ['object', cover, [photo]], ['editor', [cover], undefined],
             ] as const) {
                 await writeFile(join(folder, `${slug}.md`), document(slug, image, photos));
             }
@@ -257,10 +260,12 @@ describe('generated-project matrix: real astro check + build on createSite outpu
             await runAstro('build', fixture);
             const list = await readFile(join(fixture, 'dist', 'entries', 'index.html'), 'utf8');
             expect(list).toContain('alt="Synthetic cover"');
-            expect(list).not.toContain('alt="Gallery only"');
+            expect(list.includes('alt="Gallery only"')).toBe(fallback);
             const missing = await readFile(join(fixture, 'dist', 'entries', 'missing', 'index.html'), 'utf8');
             expect(missing).toContain('alt="Gallery only"');
-            expect(missing).not.toContain('og:image');
+            expect(missing.includes('og:image')).toBe(fallback);
+            expect(missing.includes('data-lightbox-root')).toBe(fallback);
+            expect(missing).not.toContain('[object Object]');
             for (const slug of ['empty', 'cleared']) {
                 const detail = await readFile(join(fixture, 'dist', 'entries', slug, 'index.html'), 'utf8');
                 expect(detail).not.toContain('<img');
@@ -284,10 +289,172 @@ describe('generated-project matrix: real astro check + build on createSite outpu
             await rm(fixture, { recursive: true, force: true });
         }
     }, 120_000);
+    it.each([
+        { name: 'standalone with regional locale', cms: false, bilingual: false },
+        { name: 'standalone CMS', cms: true, bilingual: false },
+        { name: 'bilingual CMS with collections', cms: true, bilingual: true },
+    ])('builds edited homepage, pages and navigation: $name', async ({ cms, bilingual }) => {
+        const target = join(root, 'editable');
+        const locales = bilingual ? ['de', 'en'] : [cms ? 'en' : 'en-US'];
+        const headerVariant = bilingual ? 'flyout' : cms ? 'hide-on-scroll' : 'centered';
+        const composition = bilingual ? {
+            contentLocales: locales,
+            contentTypes: [{
+                id: 'entries', labels: { de: 'Eintraege', en: 'Entries' },
+                routes: { de: '/beitraege/', en: '/entries/' },
+                traits: ['title', 'slug', 'body'], bindings: ['list', 'detail', 'cms-admin'],
+            }],
+        } : undefined;
+        await createSite(parseCreateConfig({
+            target, composition, recipes: {
+                shell: {
+                    editablePages: true, defaultLocale: locales[0], siteUrl: 'https://example.test',
+                    headerVariant,
+                    theme: { light: { primary: '#123abc' }, dark: { primary: '#cba321' }, fonts: { sans: ['Example Sans', 'system-ui'] } },
+                },
+                ...(cms ? { cms: editorOptions } : {}),
+            },
+        }), undefined, { install: false });
+        const fixture = await mkdtemp(join(contentPackage, '.matrix-fixture-'));
+        try {
+            for (const entry of await readdir(target)) {
+                if (entry !== '.git') await cp(join(target, entry), join(fixture, entry), { recursive: true });
+            }
+            const configPath = join(fixture, 'astro.config.mjs');
+            await writeFile(configPath, (await readFile(configPath, 'utf8')).replace('site: "https://example.test",', 'site: "https://example.test",\n  base: "/preview",'));
+            const siteFolder = join(fixture, 'src', 'site-content');
+            if (cms && !bilingual) {
+                const schemasPath = join(fixture, 'src', 'content', 'site.ts');
+                const source = await readFile(schemasPath, 'utf8');
+                await writeFile(schemasPath, source.replace('export const siteSchemas =', 'const baseSchemas =')
+                    .replace('export const siteCollections =', `export const siteSchemas = {
+  ...baseSchemas,
+  page: baseSchemas.page.extend({
+    capacity: z.number().int().min(0).max(1000).optional(),
+    tagline: z.string().min(1).refine(value => value === 'Approved', 'Tagline must be Approved'),
+    visitDate: z.iso.date().optional(),
+  }),
+};
+export const siteCollections =`));
+                await writeFile(join(fixture, 'src', 'config', 'site-editor.ts'), `import { field } from '@easy-web/cms-adapters';
+export const siteEditorFields = { page: [
+  field.number('capacity', { label: 'Capacity', required: false }),
+  field.string('tagline', { label: 'Tagline' }),
+  field.date('visitDate', { label: 'Visit date', required: false }),
+] };
+`);
+                const pagePath = join(fixture, 'src', 'pages', '[slug].astro');
+                await writeFile(pagePath, (await readFile(pagePath, 'utf8')).replace('<Prose>', '<Prose><p data-extension>{entry.data.capacity} {entry.data.tagline} {entry.data.visitDate}</p>'));
+            }
+            await writeFile(join(siteFolder, 'settings', 'site.json'), JSON.stringify({ kind: 'site', siteName: 'Edited site name' }));
+            const mainNav = Object.fromEntries(locales.map((locale) => [locale, [
+                { label: 'Second link', href: 'https://example.test/elsewhere', order: 2 },
+                { label: 'Edited navigation', href: locale === 'en' && bilingual ? '/en/contact-en/' : '/contact/', order: 1 },
+                ...(bilingual ? [{ label: 'Edited parent', href: '/parent/', order: 3, children: [{ label: 'Edited child', href: '/child/' }] }] : []),
+            ]]));
+            await writeFile(join(siteFolder, 'settings', 'navigation.json'), JSON.stringify({
+                kind: 'navigation', mainNav,
+                legalNav: Object.fromEntries(locales.map((locale) => [locale, [{ label: 'Owner legal page', href: '/legal/' }]])),
+                ...(bilingual ? { skipLabel: { de: 'Skip edited content', en: 'Skip edited content' } } : {}),
+            }));
+            for (const locale of locales) {
+                await writeFile(join(siteFolder, 'home', `${locale}.md`), '---\n{"title":"Edited homepage","summary":"Home summary"}\n---\n\nOwner-authored homepage.\n');
+                const pageFolder = join(siteFolder, 'pages', ...(bilingual ? [locale] : []));
+                await writeFile(join(pageFolder, 'example.md'), `---\n${JSON.stringify({
+                    title: 'Edited page', summary: 'Page summary', slug: locale === 'en' && bilingual ? 'contact-en' : 'contact',
+                    ...(bilingual ? { locale, translationKey: 'contact' } : {}),
+                    ...(cms && !bilingual ? { capacity: 42, tagline: 'Approved', visitDate: '2026-12-06' } : {}),
+                })}\n---\n\nOwner-authored page.\n`);
+            }
+            expect(await runAstro('check', fixture)).toContain('0 errors');
+            await runAstro('build', fixture);
+            const home = await readFile(join(fixture, 'dist', 'index.html'), 'utf8');
+            const page = await readFile(join(fixture, 'dist', 'contact', 'index.html'), 'utf8');
+            expect(home).toContain('Owner-authored homepage.');
+            expect(page).toContain('Owner-authored page.');
+            if (cms && !bilingual) expect(page).toMatch(/data-extension[^>]*>42 Approved 2026-12-06<\/p>/);
+            expect(page).toContain('Edited site name');
+            expect(page).toContain('href="/preview/contact/"');
+            expect(page).toContain('href="/preview/legal/"');
+            expect(page).toContain('href="https://example.test/elsewhere"');
+            expect(page.indexOf('Edited navigation')).toBeLessThan(page.indexOf('Second link'));
+            expect(page).toContain('https://example.test/preview/contact/');
+            expect(home).toContain(`href="/preview/" class="ew-header-${headerVariant}__brand"`);
+            const assets = await walk(join(fixture, 'dist'));
+            const css = (await Promise.all(assets.filter((path) => path.endsWith('.css')).map((path) => readFile(join(fixture, 'dist', path), 'utf8')))).join('\n');
+            expect(css).toMatch(/--ew-primary:\s*#123abc/);
+            expect(css).toMatch(/--ew-primary:\s*#cba321/);
+            expect(css).toContain('Example Sans');
+            if (bilingual) {
+                expect(page).toContain('hreflang="en"');
+                expect(page).toContain('href="/preview/child/"');
+                expect(page).toContain('Skip edited content');
+                const english = await readFile(join(fixture, 'dist', 'en', 'contact-en', 'index.html'), 'utf8');
+                expect(english).toContain('href="/preview/en/contact-en/"');
+            }
+            if (cms) {
+                const admin = await readFile(join(fixture, 'dist', 'admin', 'index.html'), 'utf8');
+                const match = admin.match(/window\.initCMS\(\{ config: ([\s\S]*?) \}\);/);
+                if (!match) throw new Error('Missing built Decap configuration');
+                const config = JSON.parse(match[1]);
+                expect(config.collections.find((collection: { name: string }) => collection.name === (bilingual ? 'site_pages_de' : 'site_pages')).folder).toBe(`src/site-content/pages${bilingual ? '/de' : ''}`);
+                const settings = config.collections.find((collection: { name: string }) => collection.name === 'site_config');
+                expect(settings.files.map((file: { file: string }) => file.file)).toContain(`src/site-content/home/${locales[0]}.md`);
+                expect(settings.files.find((file: { name: string }) => file.name === 'navigation').fields.some((field: { name: string }) => field.name === 'mainNav')).toBe(true);
+                if (!bilingual) {
+                    const pages = config.collections.find((collection: { name: string }) => collection.name === 'site_pages');
+                    expect(pages.fields.find((field: { name: string }) => field.name === 'capacity')).toMatchObject({ min: 0, max: 1000, value_type: 'int' });
+                    expect(pages.fields.find((field: { name: string }) => field.name === 'visitDate')).toMatchObject({ format: 'YYYY-MM-DD', time_format: false });
+                    const entryPath = join(siteFolder, 'pages', 'example.md');
+                    const valid = await readFile(entryPath, 'utf8');
+                    for (const [from, to, error] of [
+                        ['"capacity":42', '"capacity":1.5', 'capacity'],
+                        ['"capacity":42', '"capacity":1001', 'capacity'],
+                        ['"tagline":"Approved"', '"tagline":"Invalid"', 'Tagline must be Approved'],
+                        ['"visitDate":"2026-12-06"', '"visitDate":null', 'visitDate'],
+                    ]) {
+                        await writeFile(entryPath, valid.replace(from, to));
+                        await expect(runAstro('build', fixture)).rejects.toThrow(error);
+                    }
+                    await writeFile(entryPath, valid);
+                }
+            }
+            const pageFolder = join(siteFolder, 'pages', ...(bilingual ? ['de'] : []));
+            const existing = await readFile(join(pageFolder, 'example.md'), 'utf8');
+            const invalid = join(pageFolder, 'invalid.md');
+            await writeFile(invalid, existing);
+            await expect(runAstro('build', fixture)).rejects.toThrow('Duplicate or reserved editable page route');
+            await writeFile(invalid, existing.replace('"slug":"contact"', `"slug":"${bilingual ? 'beitraege' : 'admin'}"`));
+            await expect(runAstro('build', fixture)).rejects.toThrow('Duplicate or reserved editable page route');
+            if (bilingual) {
+                await writeFile(invalid, existing.replace('"slug":"contact"', '"slug":"different"'));
+                await expect(runAstro('build', fixture)).rejects.toThrow('Duplicate page translationKey');
+            }
+            await rm(invalid);
+            if (cms && !bilingual) {
+                const schemaPath = join(fixture, 'src', 'content', 'site.ts');
+                const retainedSchema = await readFile(schemaPath, 'utf8');
+                await rm(join(fixture, 'src', 'pages', 'admin.astro'));
+                await rm(join(fixture, 'src', 'config', 'cms.ts'));
+                await rm(join(fixture, 'src', 'config', 'site-editor.ts'));
+                await writeFile(configPath, (await readFile(configPath, 'utf8'))
+                    .replace(/import \{ easyWebCmsPreviewAssets \} from '@easy-web\/cms-adapters';\r?\n/, '')
+                    .replace(/ {4}easyWebCmsPreviewAssets\([^\n]*\),\r?\n/, ''));
+                expect(await runAstro('check', fixture)).toContain('0 errors');
+                await runAstro('build', fixture);
+                expect(await readFile(schemaPath, 'utf8')).toBe(retainedSchema);
+                expect(await readFile(join(fixture, 'dist', 'contact', 'index.html'), 'utf8')).toMatch(/data-extension[^>]*>42 Approved 2026-12-06<\/p>/);
+            }
+            await rm(join(siteFolder, 'settings', 'site.json'));
+            await expect(runAstro('build', fixture)).rejects.toThrow('Site and navigation settings are required');
+        } finally {
+            await rm(fixture, { recursive: true, force: true });
+        }
+    }, 120_000);
     const realProfiles: readonly { readonly name: string; readonly recipes: Record<string, unknown>; readonly auth: boolean; readonly composition?: unknown; readonly noIndex?: boolean; readonly locale?: string; readonly cms?: boolean; readonly bilingual?: boolean; readonly basePath?: string }[] = [
         { name: 'minimal (shell only)', recipes: { shell: { siteName: 'Matrix Site' } }, auth: false },
         { name: 'shell + auth', recipes: { shell: { siteName: 'Matrix Site' }, auth: {} }, auth: true },
-        { name: 'content, public SEO', recipes: { shell: { siteName: 'Content Site' } }, composition: contentComposition, auth: false },
+        { name: 'content, public SEO', recipes: { shell: { siteName: 'Content Site', siteUrl: 'https://example.test' } }, composition: contentComposition, auth: false },
         { name: 'content, noIndex SEO', recipes: { shell: { siteName: 'Content Site', noIndex: true } }, composition: contentComposition, noIndex: true, auth: false },
         { name: 'CMS, public SEO', recipes: { cms: editorOptions }, composition: cmsComposition, cms: true, auth: false },
         { name: 'CMS, noIndex SEO', recipes: { shell: { noIndex: true }, cms: editorOptions }, composition: cmsComposition, cms: true, noIndex: true, auth: false },
@@ -368,6 +535,13 @@ describe('generated-project matrix: real astro check + build on createSite outpu
                     expect(robots).not.toContain('Sitemap:');
                 }
                 const html = await readFile(join(fixture, 'dist', 'index.html'), 'utf8');
+                const siteUrl = (profile.recipes.shell as { siteUrl?: string } | undefined)?.siteUrl;
+                if (siteUrl) {
+                    expect(html).toContain(`rel="canonical" href="${siteUrl}/"`);
+                    expect(robots).toContain(`Sitemap: ${siteUrl}/sitemap-index.xml`);
+                    expect(await readFile(join(fixture, 'dist', 'sitemap-0.xml'), 'utf8')).toContain(`${siteUrl}/library/entries/example/`);
+                    expect(html).not.toContain('replace-with-your-domain.example');
+                }
                 expect(html).toContain(`<html lang="${profile.locale ?? 'en'}"`);
                 expect(html).not.toMatch(/\[object Object\]/);
                 if (profile.cms) {
@@ -416,7 +590,7 @@ describe('generated-project matrix: real astro check + build on createSite outpu
                     const list = await readFile(join(fixture, 'dist', listRoute, 'index.html'), 'utf8');
                     expect(list).toContain(`href="${profile.basePath ?? ''}/${listRoute}/example/"`);
                     expect(detail).toContain(profile.locale === 'de' ? 'Ersetze diesen Beispielinhalt' : 'Replace this example content');
-                    expect(detail).toContain(`https://replace-with-your-domain.example${profile.basePath ?? ''}/${listRoute}/example/`);
+                    expect(detail).toContain(`${siteUrl ?? 'https://replace-with-your-domain.example'}${profile.basePath ?? ''}/${listRoute}/example/`);
                     for (const page of [html, list, detail]) {
                         expect(page).toContain(`href="${profile.basePath ?? ''}/${listRoute}/"`);
                         expect(/name="robots" content="noindex, nofollow"/.test(page)).toBe(!!profile.noIndex);

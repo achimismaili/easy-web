@@ -88,6 +88,105 @@ updates, while generated site files remain the site's responsibility. See
 selections and current limitations. This separation does not imply that pipeline
 generation or an existing-site upgrade command is available.
 
+## Upgradeability-first standards
+
+These are acceptance criteria for easy-web, not a claim that every current
+generator profile already proves them. The CLI is not a one-shot finished-site
+solution. Developers still own content, branding, custom behavior, integration
+configuration, accessibility review and deployment. Its most important
+responsibility is to establish a maintainable structure that can keep consuming
+new easy-web versions. Successful generation or resemblance to a migrated site
+is not enough.
+
+### Compatible updates come first
+
+Within a supported stable major version, minor and patch releases must preserve
+existing public imports, component contracts, supported content and documented
+behavior. New capabilities must be additive or opt-in; making an optional field
+required, changing its meaning, rejecting previously supported data or removing
+an integration path is a breaking change, even when TypeScript still compiles.
+Major releases may require an explicit, documented migration. Pre-1.0 packages
+must state their compatibility policy rather than implying stable-major guarantees.
+
+The CLI owns the initial upgradeable structure; package owners must preserve the
+contracts that make upgrades possible, and site owners apply dependency/lockfile
+updates and validate them. Keep reusable behavior in published packages and emit
+thin, explicit site configuration, mappings and composition. Do not copy shared
+schema, routing, localization or presentation algorithms into every generated
+site merely to make the initial output complete: updating the generator cannot
+repair copies in sites it created earlier.
+
+An existing-site regeneration or upgrade command is not required to achieve this
+principle and is not currently provided. Conversely, create-only semantics do not
+excuse an architecture that requires regeneration for ordinary package updates.
+
+A few artifact-specific exceptions may be justified. Each must identify the
+affected artifact, supported update boundary, rationale and required manual
+action in both the relevant how-to and upgrade documentation. A site-owned
+artifact is not automatically an exception to package compatibility; exceptions
+must be explicit and limited, not a blanket workaround for frozen shared logic.
+
+### One extensible content contract across boundaries
+
+The editable-site profile keeps core/site schemas authoritative and editor
+metadata adapter-owned. Supported CMS checks are only a subset; custom refinements
+can reject saved content during the build. Explicit custom editor configuration
+does not disable core validation. See the
+[ownership, extension and upgrade guide](../guides/upgrading-editable-sites/).
+
+Core entities such as `Item`, `Page`, `Article` and `Product`, their capabilities
+and typed properties form the shared interface between storage, CMS adapters and
+display controls. Reuse those contracts rather than creating competing
+site-shaped entity models. Extension must be explicit and typed: preserve the
+base contract while letting a site add fields and capabilities without forking
+core. A restricted CLI profile must not become a restriction on the framework.
+
+String, integer, date and other supported field types need consistent validation
+and meaning across the boundaries that consume them. Sorting, filtering and
+grouping should operate on typed properties and explicit comparison semantics,
+not entity names, accidental strings or assumptions from one site's controls.
+Date/time handling, optional values and ordering behavior must be documented
+where used. This is a design requirement, not a claim that a generic query engine
+or arbitrary-field CLI generation is already implemented.
+
+Keep storage and service specifics behind explicit adapters. Dataverse,
+SharePoint, databases, web services and standardized exchange formats are
+possible integration targets, not automatic compatibility claims or reasons to
+import every external data type into core. Add a mapping only for a concrete,
+verified need; avoid building a universal data platform speculatively.
+
+### Removable integrations and consistent components
+
+Non-core add-ons must have explicit dependencies, configuration and mounting
+boundaries. A developer must be able to add, replace or remove an integration
+after creation without rewriting unrelated content contracts or core controls.
+Removal may require deleting its imports, configuration or routes; it must not
+leave an undeclared core dependency on that add-on. Support third-party solutions
+through public interfaces instead of requiring an easy-web implementation of
+every familiar web feature.
+
+Shared components, including premium offerings, should use the same contracts,
+tokens and recurring design patterns and preserve compatible upgrades. A narrow
+site-specific feature that cannot meet those standards should normally stay
+local, rather than weakening core or becoming a mandatory shared dependency.
+
+### Feature acceptance gate
+
+For a migration such as Party200, and for every other feature, ask first:
+
+1. Can an existing consumer accept a compatible package update without regenerating its site, rewriting its models or losing content?
+2. Do schema, CMS and UI mappings preserve the same typed contracts and allow explicit extensions?
+3. Can optional integrations be added or removed without changing unrelated core behavior?
+4. Is the reusable benefit worth the configuration, generated code and long-term technical debt?
+
+Verify relevant upgrade paths with an unchanged representative consumer created
+against an earlier release, then update its package dependencies and check its
+content, CMS configuration and rendered behavior. Fresh-generation checks alone
+do not establish upgradeability. Include meaningful extension and add/remove
+cases when those boundaries change; do not expand tests merely to chase coverage.
+If a feature cannot satisfy these criteria, simplify it, defer it, keep it
+site-local or explicitly plan a major-version migration.
+
 ## CMS Editing and Content Reading Are Separate
 
 `@easy-web/cms-adapters` supplies the Decap editor integration and typed definition

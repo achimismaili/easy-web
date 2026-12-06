@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,7 +99,7 @@ describe('easy-web built CLI', () => {
   it('creates a committed site through the built config-driven command', async () => {
     const target = join(packDirectory, 'generated');
     const configPath = join(packDirectory, 'create.json');
-    await writeFile(configPath, JSON.stringify({ target, recipes: { shell: { siteName: 'CLI Site' } } }));
+    await writeFile(configPath, JSON.stringify({ target, recipes: { shell: { siteName: 'CLI Site', siteUrl: 'https://example.test' } } }));
     const result = await execa(process.execPath, [builtCli, 'create', '--config', configPath, '--json'], {
       reject: false,
       env: { GIT_AUTHOR_NAME: 'CLI Test', GIT_AUTHOR_EMAIL: 'cli@example.invalid', GIT_COMMITTER_NAME: 'CLI Test', GIT_COMMITTER_EMAIL: 'cli@example.invalid' },
@@ -108,8 +108,25 @@ describe('easy-web built CLI', () => {
     expect(JSON.parse(result.stdout)).toMatchObject({ target, branch: 'main', schemaVersion: 1 });
     const history = await execa('git', ['rev-list', '--count', 'HEAD'], { cwd: target, env: { GIT_MASTER: '1' } });
     expect(history.stdout).toBe('1');
+    expect(await readFile(join(target, 'astro.config.mjs'), 'utf8')).toContain('site: "https://example.test",');
     expect(await readFile(join(target, 'pnpm-lock.yaml'), 'utf8')).toContain("lockfileVersion: '9.0'");
   });
+
+  it.each(['file:///tmp/site', 'https://user@example.test'])(
+    'rejects site URL %s before creating a target',
+    async (siteUrl) => {
+      const target = join(packDirectory, siteUrl.startsWith('file:') ? 'invalid-protocol' : 'invalid-credentials');
+      const configPath = `${target}.json`;
+      await writeFile(configPath, JSON.stringify({ target, recipes: { shell: { siteUrl } } }));
+      const result = await execa(process.execPath, [builtCli, 'create', '--config', configPath, '--json'], {
+        reject: false,
+      });
+      expect(result.exitCode).toBe(3);
+      expect(JSON.parse(result.stderr)).toMatchObject({ code: 'INVALID_INPUT', command: 'create' });
+      expect(JSON.parse(result.stderr).message).toContain('siteUrl');
+      await expect(stat(target)).rejects.toMatchObject({ code: 'ENOENT' });
+    },
+  );
 
   it('accepts --no-install as the explicit alias for default offline generation', async () => {
     const target = join(packDirectory, 'generated-no-install');
