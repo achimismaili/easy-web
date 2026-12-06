@@ -14,7 +14,7 @@ easy-web create --config ./create.json --install
 {
   "target": "./new-site",
   "recipes": {
-    "shell": { "siteName": "Example Site", "defaultLocale": "en", "noIndex": false },
+    "shell": { "siteName": "Example Site", "siteUrl": "https://example.com", "defaultLocale": "en", "noIndex": false },
     "auth": {}
   }
 }
@@ -25,6 +25,12 @@ parsed with the package-owned schemas. CMS editor generation uses the top-level
 content composition, as shown below. Arbitrary multi-recipe JS config merging is
 not supported in Phase 1. Package dependencies, devDependencies and
 scripts merge additively in resolver order; the later value wins a key collision.
+
+Optional `recipes.shell.siteUrl` sets Astro's public `site` URL during creation.
+Use an absolute HTTP(S) URL without credentials, query parameters or a fragment.
+This is public configuration, not content or deployment provisioning. If omitted,
+the existing `https://replace-with-your-domain.example` placeholder is preserved;
+replace it before publishing the site. Invalid URLs fail before target creation.
 
 Generated runtime minima follow the APIs emitted by the selected recipes:
 shell-only uses core `^1.5.0`; single-locale unordered content collections require core
@@ -207,7 +213,7 @@ sites declare Sharp and supply a local example asset handled by Astro.
 The graph reports content roles and presentation bindings separately from files.
 
 After creation, run `pnpm install`, replace the placeholder `site` URL in
-`astro.config.mjs`, then run `pnpm typecheck` and `pnpm build`. The generated shell
+`astro.config.mjs` if `shell.siteUrl` was omitted, then run `pnpm typecheck` and `pnpm build`. The generated shell
 includes a strict Astro `tsconfig.json`, `@astrojs/check`, shared tokens and
 `SeoHead`. The SEO integration owns `robots.txt`; `noIndex: true` emits no sitemap,
 disallows crawling and adds noindex metadata to generated pages. This is not

@@ -287,7 +287,7 @@ describe('generated-project matrix: real astro check + build on createSite outpu
     const realProfiles: readonly { readonly name: string; readonly recipes: Record<string, unknown>; readonly auth: boolean; readonly composition?: unknown; readonly noIndex?: boolean; readonly locale?: string; readonly cms?: boolean; readonly bilingual?: boolean; readonly basePath?: string }[] = [
         { name: 'minimal (shell only)', recipes: { shell: { siteName: 'Matrix Site' } }, auth: false },
         { name: 'shell + auth', recipes: { shell: { siteName: 'Matrix Site' }, auth: {} }, auth: true },
-        { name: 'content, public SEO', recipes: { shell: { siteName: 'Content Site' } }, composition: contentComposition, auth: false },
+        { name: 'content, public SEO', recipes: { shell: { siteName: 'Content Site', siteUrl: 'https://example.test' } }, composition: contentComposition, auth: false },
         { name: 'content, noIndex SEO', recipes: { shell: { siteName: 'Content Site', noIndex: true } }, composition: contentComposition, noIndex: true, auth: false },
         { name: 'CMS, public SEO', recipes: { cms: editorOptions }, composition: cmsComposition, cms: true, auth: false },
         { name: 'CMS, noIndex SEO', recipes: { shell: { noIndex: true }, cms: editorOptions }, composition: cmsComposition, cms: true, noIndex: true, auth: false },
@@ -368,6 +368,13 @@ describe('generated-project matrix: real astro check + build on createSite outpu
                     expect(robots).not.toContain('Sitemap:');
                 }
                 const html = await readFile(join(fixture, 'dist', 'index.html'), 'utf8');
+                const siteUrl = (profile.recipes.shell as { siteUrl?: string } | undefined)?.siteUrl;
+                if (siteUrl) {
+                    expect(html).toContain(`rel="canonical" href="${siteUrl}/"`);
+                    expect(robots).toContain(`Sitemap: ${siteUrl}/sitemap-index.xml`);
+                    expect(await readFile(join(fixture, 'dist', 'sitemap-0.xml'), 'utf8')).toContain(`${siteUrl}/library/entries/example/`);
+                    expect(html).not.toContain('replace-with-your-domain.example');
+                }
                 expect(html).toContain(`<html lang="${profile.locale ?? 'en'}"`);
                 expect(html).not.toMatch(/\[object Object\]/);
                 if (profile.cms) {
@@ -416,7 +423,7 @@ describe('generated-project matrix: real astro check + build on createSite outpu
                     const list = await readFile(join(fixture, 'dist', listRoute, 'index.html'), 'utf8');
                     expect(list).toContain(`href="${profile.basePath ?? ''}/${listRoute}/example/"`);
                     expect(detail).toContain(profile.locale === 'de' ? 'Ersetze diesen Beispielinhalt' : 'Replace this example content');
-                    expect(detail).toContain(`https://replace-with-your-domain.example${profile.basePath ?? ''}/${listRoute}/example/`);
+                    expect(detail).toContain(`${siteUrl ?? 'https://replace-with-your-domain.example'}${profile.basePath ?? ''}/${listRoute}/example/`);
                     for (const page of [html, list, detail]) {
                         expect(page).toContain(`href="${profile.basePath ?? ''}/${listRoute}/"`);
                         expect(/name="robots" content="noindex, nofollow"/.test(page)).toBe(!!profile.noIndex);

@@ -6,6 +6,11 @@ export const SHELL_RECIPE_ID = 'site.shell';
 
 const shellOptionsSchema = z.strictObject({
     siteName: z.string().min(1).default('Example Site'),
+    siteUrl: z.string().url().refine((value) => {
+        if (!URL.canParse(value)) return false;
+        const url = new URL(value);
+        return /^https?:\/\//i.test(value) && !url.username && !url.password && !url.search && !url.hash;
+    }, 'Expected an absolute HTTP(S) site URL without credentials, query or fragment').optional(),
     defaultLocale: z.string().default('en'),
     noIndex: z.boolean().default(false),
 });
@@ -44,7 +49,7 @@ import easyWebSeo from '@easy-web/core/seo';
 ${(configuration.imports ?? []).join('\n')}
 
 export default defineConfig({
-  site: ${JSON.stringify(PLACEHOLDER_SITE_URL)},
+  site: ${JSON.stringify(options.siteUrl ?? PLACEHOLDER_SITE_URL)},
   ${configuration.markdownProcessor ? `markdown: { processor: ${configuration.markdownProcessor} },` : ''}
   ${multilingual ? `i18n: { defaultLocale: ${JSON.stringify(options.defaultLocale)}, locales: ${JSON.stringify(locales)} },` : ''}
   integrations: [

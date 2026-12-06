@@ -13,7 +13,7 @@ Describe the site in a JSON file:
 {
   "target": "./new-site",
   "recipes": {
-    "shell": { "siteName": "Example Site", "defaultLocale": "en", "noIndex": false },
+    "shell": { "siteName": "Example Site", "siteUrl": "https://example.com", "defaultLocale": "en", "noIndex": false },
     "auth": {}
   }
 }
@@ -33,6 +33,12 @@ What to expect:
 - **Offline by default.** Generation runs no package manager and makes no network request. It writes a placeholder `pnpm-lock.yaml` and makes one initial Git commit. Run `pnpm install` before you type-check or build, or pass `--install` to let the CLI run it through your own registry configuration.
 - **A safe target.** The target must be a new or empty directory whose parent exists. Git needs an identity configured already; the CLI never changes your Git configuration.
 - **Exit codes.** `0` is success, `3` is an invalid config, target or composition, and `4` is a generation, Git or staging failure. `--json` prints versioned diagnostics.
+
+Optional `recipes.shell.siteUrl` supplies the public URL for Astro and SEO.
+It must be an absolute HTTP(S) URL without credentials, query parameters or a
+fragment. Omit it to retain the existing placeholder, which must be replaced
+before publishing the site. An invalid URL is rejected before target creation;
+this option does not deploy or configure a cloud resource.
 
 ### Generate content pages without CMS
 
@@ -174,8 +180,8 @@ configuration or switching to server rendering. Publication gating is not
 access control.
 
 Generated shells include strict Astro typechecking, shared tokens and `SeoHead`.
-After installing dependencies and replacing the placeholder site URL in
-`astro.config.mjs`, run `pnpm typecheck` and `pnpm build`. `noIndex: true` suppresses
+After installing dependencies (and replacing the placeholder site URL in
+`astro.config.mjs` if `shell.siteUrl` was omitted), run `pnpm typecheck` and `pnpm build`. `noIndex: true` suppresses
 the sitemap and sets both robots.txt and page metadata; it is not access control.
 The CLI does not configure a protected preview host.
 

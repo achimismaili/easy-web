@@ -42,6 +42,23 @@ describe('shell recipe', () => {
         expect(files.some((file) => file.path === 'public/robots.txt')).toBe(false);
     });
 
+    it.each(['https://example.test', 'http://example.test', 'https://example.test/preview/'])(
+        'emits the supplied site URL %s',
+        (siteUrl) => {
+            const config = buildShellFiles({ siteUrl }).find(({ path }) => path === 'astro.config.mjs')!;
+            expect(config.content).toContain(`site: ${JSON.stringify(siteUrl)},`);
+            expect(config.content).not.toContain('replace-with-your-domain.example');
+        },
+    );
+
+    it.each([
+        '', 'not-a-url', '/preview', '//example.test', 'https://',
+        'https:example.test', 'file:///tmp/site', 'ftp://example.test',
+        'https://user@example.test', 'https://example.test/?q=preview', 'https://example.test/#preview',
+    ])('rejects an invalid public site URL %s', (siteUrl) => {
+        expect(shellRecipe.optionsSchema.safeParse({ siteUrl }).success).toBe(false);
+    });
+
     it('never emits a real domain', () => {
         const files = buildShellFiles({});
         for (const file of files) {
