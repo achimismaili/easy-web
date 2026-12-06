@@ -1,5 +1,18 @@
 # compat-fixture
 
+## 0.0.16
+
+### Patch Changes
+
+- Updated dependencies [c8b1074]
+- Updated dependencies [c8b1074]
+  - @easy-web/cms-adapters@1.16.0
+  - @easy-web/content-blocks@1.16.0
+  - @easy-web/markdown@1.16.0
+  - @easy-web/i18n@1.16.0
+  - @easy-web/seo@1.16.0
+  - @easy-web/theme-core@1.16.0
+
 ## 0.0.15
 
 ### Patch Changes
