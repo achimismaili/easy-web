@@ -20,7 +20,7 @@
   "devDependencies": {
     "@astrojs/markdown-remark": "^7.3.0",
     "@inlang/paraglide-js": "^2.0.0",
-    "vitest": "^3.2.4",
+    "vitest": "^4.1.11",
     "zod": "^4.0.0"
   }
 }
