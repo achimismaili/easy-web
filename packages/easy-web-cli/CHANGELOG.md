@@ -1,5 +1,41 @@
 # @easy-web/cli
 
+## 0.7.0
+
+### Minor Changes
+
+- c8b1074: Configure validated light/dark semantic colors, font-family stacks and existing
+  header variants during creation, without forced branding or CMS theme fields.
+  All header variants accept an explicit brand URL while preserving their defaults.
+  Recipe presentation settings can opt photo-bearing content types into the shared lightbox and first-photo
+  cover fallback; omitted options retain the plain grid and no fallback.
+- fe2a163: Allow optional `recipes.shell.siteUrl` configuration during site creation.
+  Validate absolute HTTP(S) URLs without credentials, query parameters or fragments
+  and emit the supplied value into Astro configuration. Omitted values retain the
+  existing placeholder, and invalid values fail before target creation.
+- c8b1074: Add opt-in editable homepage, top-level Markdown pages and consumed site/navigation
+  settings to the create-only CLI. Keep reusable schemas/navigation/routing behavior
+  in core and generate thin explicitly extensible site wiring. Compile the supported
+  Decap editor subset from authoritative core/site schemas plus separate adapter
+  metadata; retain custom validation at build time and document the explicit editor
+  escape hatch and manual adoption path. Reuse typed Decap field builders, support
+  standalone shells and composed DE/EN sites, retain Astro base paths, and reject
+  duplicate/reserved routes and missing settings. Existing omitted-option behavior
+  is preserved; content authoring and deployment remain owner-controlled.
+
+### Patch Changes
+
+- 665a4ed: Run the fixed Windows pnpm installation command through cmd.exe without Node's
+  deprecated shell-with-arguments mode, preserving structured CLI error output.
+  Serialize the subprocess-heavy CLI integration test files to avoid competing
+  Astro builds and repeated Windows target-safety checks.
+- Updated dependencies [c8b1074]
+- Updated dependencies [fe2a163]
+- Updated dependencies [c8b1074]
+  - @easy-web/core@1.16.0
+  - @easy-web/cms-adapters@1.16.0
+  - @easy-web/auth@1.16.0
+
 ## 0.6.0
 
 ### Minor Changes
