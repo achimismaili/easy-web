@@ -34,6 +34,11 @@ CI runs two lanes, both defined in `.github/workflows/ci.yml`:
 
 Run the workspace lane before you open a PR. If you change exports, peer ranges or published files, also reproduce the compatibility lane locally: `node scripts/packed-consumer-compat.mjs --astro <version> --node <minimum>`, using a pairing from the `packed-consumer` matrix.
 
+The CLI runs its integration test files serially: they launch real Astro builds,
+Git processes and, on Windows, repeated PowerShell target-safety checks. Other
+workspace packages retain their normal parallelism. Use the default `pnpm test`
+command without warning suppression or increased timeouts.
+
 `pnpm compat:cli-minimum` packs the CLI and its recipe owners, runs the installed
 CLI with `create --no-install --json`, and installs the generated sites outside
 the workspace. Shell, content (with/without images), and CMS (with/without images)
