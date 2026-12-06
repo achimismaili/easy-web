@@ -8,3 +8,4 @@ export type { FieldDef, ContentTypeDef, SingletonDef } from './types.js';
 export type { InferData } from './infer.js';
 export { toDecapCollections, toDecapFiles, buildDecapConfig } from './decap-config.js';
 export type { DecapCollection, DecapFilesCollection, DecapConfig, DecapConfigOptions } from './decap-config.js';
+export { buildSchemaDecapConfig, type SchemaDecapConfigOptions } from './schema-config.js';

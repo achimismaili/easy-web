@@ -126,6 +126,24 @@ describe('content-aware CLI composition', () => {
             .toContain('left.data.startDate.getTime()');
     });
 
+    it('validates presentation separately from content contracts before creating a target', async () => {
+        const target = join(root, 'site');
+        for (const config of [
+            { target, recipes: { content: { presentation: { entries: { photosLayout: 'lightbox' } } } } },
+            { target, composition, recipes: { content: { presentation: { entries: { photosLayout: 'lightbox' } } } } },
+            { target, composition, recipes: { content: { presentation: { missing: { imageFallback: 'first-photo' } } } } },
+        ]) expect(() => parseCreateConfig(config)).toThrow('Invalid create config');
+        expect(await readdir(root)).toEqual([]);
+        const output = await composeRecipes(selectionsFor(parseCreateConfig({
+            target, composition: {
+                ...composition, contentTypes: [{ ...composition.contentTypes[0], traits: [...composition.contentTypes[0].traits, 'photos'], imageOptional: true }],
+            },
+            recipes: { content: { presentation: { entries: { photosLayout: 'lightbox', imageFallback: 'first-photo' } } } },
+        })));
+        expect(String(output.files.find(({ path }) => path === 'src/pages/entries/[slug].astro')?.content)).toContain('GalleryLightboxGrid.astro');
+        expect(String(output.files.find(({ path }) => path === 'src/content/definitions.ts')?.content)).not.toContain('photosLayout');
+    });
+
     it('rejects unsupported ordering configuration before creating a target', async () => {
         const invalidComposition = {
             ...composition,

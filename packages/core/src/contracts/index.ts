@@ -7,3 +7,4 @@ export * from './types.js';
 export * from './traits.js';
 export * from './jsonld.js';
 export * from './ordering.js';
+export * from './editable-site.js';

@@ -11,6 +11,19 @@ const type = {
 const composition = { contentLocales: ['en'], contentTypes: [type] };
 
 describe('content site recipes', () => {
+    it.each([false, true])('keeps the new editable runtime floor with lightbox=%s', async lightbox => {
+        const selected = { ...composition, contentTypes: [{ ...type, traits: ['title', 'slug', 'photos', 'body'] }] };
+        const recipes = createContentSiteRecipes(selected, {
+            shellOptions: { editablePages: true },
+            ...(lightbox ? { presentation: { entries: { photosLayout: 'lightbox' } } } : {}),
+        });
+        for (const recipe of [recipes.shell, recipes.content]) {
+            const output = await recipe.generate({ options: shellRecipe.optionsSchema.parse({ editablePages: true }), capabilities: [], contributions: [] });
+            const manifest = JSON.parse(String(output.files.find(({ path }) => path === 'package.json')?.content));
+            expect(manifest.dependencies['@easy-web/core']).toBe('^1.16.0');
+            expect(recipe.compatibleRuntimeRange).toBe('^1.16.0');
+        }
+    });
     it.each([{ traits: ['title', 'slug', 'body'] }, { traits: type.traits }])('declares the first trait-schema runtime with traits $traits', async ({ traits }) => {
         const { content } = createContentSiteRecipes({ ...composition, contentTypes: [{ ...type, traits }] });
         const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
@@ -131,6 +144,27 @@ describe('content site recipes', () => {
         expect(file('src/content/definitions.ts')).toContain('z.array(imageTraitSchema.unwrap().shape.image');
         expect(file('src/lib/content/entries.ts')).toContain("Pick<Item, 'image'>");
         expect(JSON.parse(file('package.json')).dependencies['@easy-web/core']).toBe('^1.6.0');
+    });
+
+    it('generates opt-in lightboxes and first-photo fallback without leaking presentation into runtime schemas', async () => {
+        const { content } = createContentSiteRecipes({
+            ...composition, contentTypes: [{
+                ...type, traits: [...type.traits, 'photos'], imageOptional: true,
+            }],
+        }, { presentation: { entries: { photosLayout: 'lightbox', imageFallback: 'first-photo' } } });
+        const output = await content.generate({ options: {}, capabilities: [], contributions: [] });
+        const file = (path: string) => String(output.files.find((entry) => entry.path === path)?.content);
+        expect(file('src/lib/content/entries.ts')).toContain('image: data.image ?? data.photos[0]');
+        expect(file('src/pages/entries/[slug].astro')).toContain('GalleryLightboxGrid.astro');
+        expect(file('src/pages/entries/[slug].astro')).toContain('lang={"en"}');
+        expect(file('src/content/definitions.ts')).not.toContain('photosLayout');
+        expect(file('src/content/definitions.ts')).not.toContain('imageFallback');
+        expect(JSON.parse(file('package.json')).dependencies['@easy-web/core']).toBe('^1.15.0');
+        expect(() => createContentSiteRecipes(composition, { presentation: { unknown: { photosLayout: 'lightbox' } } })).toThrow('unknown content type');
+        expect(() => createContentSiteRecipes(composition, { presentation: { entries: { photosLayout: 'lightbox' } } })).toThrow('photos trait');
+        expect(() => createContentSiteRecipes({ ...composition, contentTypes: [{ ...type, traits: [...type.traits, 'photos'] }] },
+            { presentation: { entries: { imageFallback: 'first-photo' } } })).toThrow('optional image trait');
+        expect(generatedContentCompositionSchema.safeParse({ ...composition, contentTypes: [{ ...type, photosLayout: 'lightbox' }] }).success).toBe(false);
     });
 
     it('uses bracket access for kebab-case collection IDs and nested route imports', async () => {

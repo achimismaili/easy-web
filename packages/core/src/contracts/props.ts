@@ -214,6 +214,8 @@ export interface LocalizedLabelsProps {
 /** Props shared by `Header`, `HeaderCentered`, `HeaderHideOnScroll` and `HeaderFlyout`. */
 export interface HeaderVariantProps extends LocalizedLabelsProps {
   siteName: string;
+  /** Explicit brand link; omit to retain the variant's locale-based default. */
+  brandHref?: string;
   /** Navigation entries; only `HeaderFlyout` renders `children`, as dropdowns. */
   navItems: NavItem[];
   currentLang: string;

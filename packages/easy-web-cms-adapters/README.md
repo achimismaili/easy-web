@@ -22,6 +22,28 @@ Core retains the only collection schema, content routes and Astro config. The CM
 recipe emits settings and a standalone `/admin/` route using `AdminPage`, with
 `buildContentCompositionDecapConfig` deriving its forms from the recorded
 composition at build time. Non-bound collections stay out of the editor.
+Pass admitted shell options as the optional third argument to
+`createCmsContentSiteRecipes(composition, options, shellOptions)` when generating
+an editable shell. With `shellOptions.editablePages: true`, the generated admin
+calls `buildEditableSiteDecapConfig(siteSchemas, locales, options, siteEditorFields)`
+to compile editor metadata against the authoritative core/site schemas.
+The generated core layout consumes the validated values.
+`createCmsShellRecipes(shellOptions, options)` supplies the same editor without
+requiring an unrelated content collection. These page-editing APIs require the
+forthcoming core/CMS `^1.16.0` release. Theme and header configuration do not
+become CMS fields; existing two-argument calls preserve their previous behavior.
+Optional fourth-argument presentation settings are keyed by content-type ID.
+They select lightbox and cover fallback in generated UI without adding those
+choices to the entity composition or the CMS's storage contract.
+
+`buildSchemaDecapConfig` exposes the same supported editor subset for explicit
+definitions. It is not an arbitrary Zod converter: custom refinements run at
+build time and may reject content the editor saved. Unsupported exported
+constraints and missing/mismatched field mappings fail explicitly. Existing
+`buildDecapConfig` plus `AdminPage config={...}` remains the advanced explicit
+configuration path; it bypasses editor mapping checks, never core validation.
+See [extensions, warnings, removal and manual adoption](../../apps/docs/src/content/docs/guides/upgrading-editable-sites.mdx).
+
 This generator supports the same single-locale or DE/EN title/slug/body, optional
 summary/image/order slice as core; it does not narrow the existing standalone
 `cmsMediaRecipe` API or its supported traits.
@@ -29,9 +51,8 @@ summary/image/order slice as core; it does not narrow the existing standalone
 Generated content-plus-CMS sites require core and CMS adapters `^1.9.0`, the first
 release exporting `buildContentCompositionDecapConfig` and its coupled core recipe
 APIs. Selecting `order` or DE/EN content raises both floors to `^1.10.0` for
-the new ordering or localization APIs. These unpublished minima assume both
-features first ship together in 1.10.0; otherwise the later feature's minimum
-must be raised to its first release. These are runtime minima, independent
+the ordering or localization APIs. Lightbox generation uses core/CMS `^1.15.0`.
+These are runtime minima, independent
 of the version of the creation tool. The standalone media recipe needs core
 `^1.6.0` for its emitted `fieldsForTraits` API; selecting `order` raises its CMS
 adapter floor to `^1.10.0` for the optional numeric field behavior.

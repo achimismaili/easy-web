@@ -1,8 +1,8 @@
 import { z } from 'astro/zod';
 import { posix } from 'node:path';
-import { contentCompositionSchema, defaultReservedContentRoutes } from '../contracts/content-composition.js';
+import { contentCompositionSchema, contentTypeIdSchema, defaultReservedContentRoutes } from '../contracts/content-composition.js';
 import type { ContentComposition, ContentTypeDefinition } from '../contracts/content-composition.js';
-import { buildShellFiles, shellRecipe } from './shell-recipe.js';
+import { createShellRecipe, shellRecipe } from './shell-recipe.js';
 import type { ShellConfiguration, ShellRecipeOptions } from './shell-recipe.js';
 import type { RecipeGeneratedFile, RecipeMetadata } from './types.js';
 import type { RecipeOutputContribution } from './schema.js';
@@ -12,7 +12,42 @@ const supportedBindings = new Set(['list', 'detail', 'navigation', 'cms-admin'])
 const contentRuntimeRange = '^1.6.0';
 const orderedContentRuntimeRange = '^1.10.0';
 
-function contentRuntimeFor(composition: ContentComposition): string {
+const typePresentationSchema = z.strictObject({
+    photosLayout: z.literal('lightbox').optional(),
+    imageFallback: z.literal('first-photo').optional(),
+});
+export const contentPresentationSchema = z.record(contentTypeIdSchema, typePresentationSchema);
+export type ContentPresentation = z.infer<typeof contentPresentationSchema>;
+type PresentedContentType = ContentTypeDefinition & z.infer<typeof typePresentationSchema>;
+type PresentedComposition = Omit<ContentComposition, 'contentTypes'> & { readonly contentTypes: readonly PresentedContentType[] };
+
+export function validateContentPresentation(composition: ContentComposition, rawPresentation: unknown = {}): ContentPresentation {
+    return contentPresentationSchema.superRefine((presentation, context) => {
+        for (const [id, options] of Object.entries(presentation)) {
+            const type = composition.contentTypes.find((type) => type.id === id);
+            if (!type) {
+                context.addIssue({ code: 'custom', path: [id], message: 'Presentation references an unknown content type' });
+                continue;
+            }
+            if (options.photosLayout && !type.traits.includes('photos')) {
+                context.addIssue({ code: 'custom', path: [id, 'photosLayout'], message: 'photosLayout requires the photos trait' });
+            }
+            if (options.imageFallback && (!type.traits.includes('photos') || !type.traits.includes('image') || !type.imageOptional)) {
+                context.addIssue({ code: 'custom', path: [id, 'imageFallback'], message: 'first-photo fallback requires photos and an optional image trait' });
+            }
+        }
+    }).parse(rawPresentation);
+}
+
+function presentedComposition(rawComposition: unknown, rawPresentation: unknown): PresentedComposition {
+    const composition = generatedContentCompositionSchema.parse(rawComposition);
+    const presentation = validateContentPresentation(composition, rawPresentation);
+    return { ...composition, contentTypes: composition.contentTypes.map((type) => ({ ...type, ...presentation[type.id] })) };
+}
+
+function contentRuntimeFor(composition: PresentedComposition, shellOptions?: ShellRecipeOptions): string {
+    if (shellOptions?.editablePages || (shellOptions?.headerVariant && shellOptions.headerVariant !== 'standard')) return '^1.16.0';
+    if (composition.contentTypes.some((type) => type.photosLayout)) return '^1.15.0';
     if (composition.contentTypes.some((type) => type.publish)) return '^1.11.0';
     return composition.contentLocales.length > 1 || composition.contentTypes.some((type) => type.traits.includes('order'))
         ? orderedContentRuntimeRange : contentRuntimeRange;
@@ -21,6 +56,8 @@ function contentRuntimeFor(composition: ContentComposition): string {
 export interface ContentSiteOptions {
     readonly mediaFolder?: string;
     readonly shellConfiguration?: ShellConfiguration;
+    readonly shellOptions?: unknown;
+    readonly presentation?: unknown;
 }
 
 export const generatedContentCompositionSchema = contentCompositionSchema.superRefine((composition, context) => {
@@ -92,7 +129,7 @@ function collectionSchema(type: ContentTypeDefinition, locales: readonly string[
   })`;
 }
 
-function adapterSource(type: ContentTypeDefinition, index: number, locales: readonly string[]): string {
+function adapterSource(type: PresentedContentType, index: number, locales: readonly string[]): string {
     const contracts = [
         'HasTitle',
         'HasSlug',
@@ -117,7 +154,7 @@ export function toItem(entry: Entry${localized ? `, locale: ContentLocale = ${JS
   return {
     title: data.title,
     ${type.traits.includes('summary') ? 'description: data.summary,' : ''}
-    ${type.traits.includes('image') ? 'image: data.image,' : ''}
+    ${type.traits.includes('image') ? `image: data.image${type.imageFallback ? ' ?? data.photos[0]' : ''},` : ''}
     ${type.traits.includes('schedule') ? 'startDate: data.startDate,\n    endDate: data.endDate,' : ''}
     href: ${localized ? `basePath + ` : `import.meta.env.BASE_URL.replace(/\\/$/, '') + `}composition.contentTypes[${index}].routes[${localized ? 'locale' : JSON.stringify(defaultLocale)}].replace(/\\/$/, '') + '/' + data.slug + '/',
   };
@@ -205,7 +242,7 @@ ${alternateSetup}
 `;
 }
 
-function detailSource(type: ContentTypeDefinition, locale: string, composition: ContentComposition): string {
+function detailSource(type: PresentedContentType, locale: string, composition: ContentComposition): string {
     const prefix = '../'.repeat(routeBase(type, locale).split('/').length);
     const localized = composition.contentLocales.length > 1;
     const currentRoute = JSON.stringify(`${routeBase(type, locale)}/`);
@@ -246,7 +283,7 @@ import Prose from '@easy-web/core/components/Prose.astro';
 ${type.traits.includes('schedule') ? `import ContentSchedule from '${prefix}components/ContentSchedule.astro';` : ''}
 ${localized ? "import { getAlternateLinks, ambientTrailingSlash } from '@easy-web/core/i18n';" : ''}
 ${type.traits.includes('image') ? "import Media from '@easy-web/core/components/Media.astro';" : ''}
-${type.traits.includes('photos') ? "import GalleryImageGrid from '@easy-web/core/components/GalleryImageGrid.astro';" : ''}
+${type.traits.includes('photos') ? `import GalleryImageGrid from '@easy-web/core/components/${type.photosLayout ? 'GalleryLightboxGrid' : 'GalleryImageGrid'}.astro';` : ''}
 interface Props { entry: CollectionEntry<${JSON.stringify(type.id)}>${localized ? '; localizedPaths?: Record<string, string>' : ''} }
 type StaticPath = { params: { slug: string }; props: Props };
 
@@ -296,22 +333,23 @@ const { Content } = rendered;
     ${type.traits.includes('image') ? '{rendered.image && <Media image={rendered.image} />}' : ''}
     <Content />
   </Prose>
-  ${type.traits.includes('photos') ? '<GalleryImageGrid items={entry.data.photos} columns={3} gap="md" aspectRatio="auto" />' : ''}
+  ${type.traits.includes('photos') ? `<GalleryImageGrid items={entry.data.photos} columns={3} gap="md" aspectRatio="auto"${type.photosLayout ? ` lang={${JSON.stringify(locale)}}` : ''} />` : ''}
 </Base>
 `;
 }
 
-function contentFiles(composition: ContentComposition, options: ContentSiteOptions): readonly RecipeGeneratedFile[] {
+function contentFiles(composition: PresentedComposition, options: ContentSiteOptions): readonly RecipeGeneratedFile[] {
     const locales = composition.contentLocales;
     const localized = locales.length > 1;
-    const runtimeRange = contentRuntimeFor(composition);
+    const shellOptions = shellRecipe.optionsSchema.parse(options.shellOptions ?? {});
+    const runtimeRange = contentRuntimeFor(composition, shellOptions);
     const mediaFolder = z.string().regex(/^src\/assets(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/)
         .parse(options.mediaFolder ?? 'src/assets');
     const exampleImage = `${mediaFolder}/content-example.svg`;
-    // Ordering is applied while generating the page, not consumed by older runtime schemas.
+    // Presentation is applied during generation, not consumed by older runtime schemas.
     const runtimeComposition = {
         ...composition,
-        contentTypes: composition.contentTypes.map(({ listOrder: _listOrder, ...type }) => type),
+        contentTypes: composition.contentTypes.map(({ listOrder: _listOrder, photosLayout: _photosLayout, imageFallback: _imageFallback, ...type }) => type),
     };
     const files: RecipeGeneratedFile[] = [
         { path: 'src/content/definitions.ts', content: `import { defineCollection, z } from 'astro:content';
@@ -331,7 +369,9 @@ export const collections = {
   ${composition.contentTypes.map((type) => collectionSchema(type, locales)).join(',\n  ')},
 };
 ` },
-        { path: 'src/content.config.ts', content: "export { collections } from './content/definitions';\n" },
+        { path: 'src/content.config.ts', content: shellOptions.editablePages
+            ? "import { collections as contentCollections } from './content/definitions';\nimport { siteCollections } from './content/site';\nexport const collections = { ...contentCollections, ...siteCollections };\n"
+            : "export { collections } from './content/definitions';\n" },
         { path: 'package.json', content: `${JSON.stringify({ dependencies: {
             '@easy-web/core': runtimeRange,
             ...(composition.contentTypes.some((type) => type.traits.includes('image') || type.traits.includes('photos')) ? { sharp: '^0.35.0' } : {}),
@@ -394,10 +434,11 @@ export function createContentSiteRecipes(rawComposition: unknown, options: Conte
     readonly shell: RecipeMetadata<ShellRecipeOptions>;
     readonly content: RecipeMetadata;
 } {
-    const composition = generatedContentCompositionSchema.parse(rawComposition);
+    const composition = presentedComposition(rawComposition, options.presentation);
     const locales = composition.contentLocales;
     const locale = locales[0]!;
-    const runtimeRange = contentRuntimeFor(composition);
+    const shellOptions = shellRecipe.optionsSchema.parse(options.shellOptions ?? {});
+    const runtimeRange = contentRuntimeFor(composition, shellOptions);
     const navigationByLocale = Object.fromEntries(locales.map((contentLocale) => [
         contentLocale,
         composition.contentTypes.filter((type) => type.bindings.includes('navigation'))
@@ -427,29 +468,20 @@ export function createContentSiteRecipes(rawComposition: unknown, options: Conte
             ...type.bindings.map((binding) => ({ kind: 'binding' as const, id: `content.binding.${type.id}.${binding}`, target: `content.type.${type.id}` })),
         );
     }
-    const shellOutputContributions = locales.length > 1
-        ? [
-            ...shellRecipe.outputContributions,
-            ...locales.slice(1).map((contentLocale) => ({
-                kind: 'route' as const, id: `shell.home.${contentLocale}`, target: `/${contentLocale}/`,
-            })),
-        ]
-        : shellRecipe.outputContributions;
+    const configuredShell = createShellRecipe(options.shellOptions ?? { defaultLocale: locale }, navigationByLocale[locale]!, {
+        ...options.shellConfiguration,
+        contentCollections: true,
+        reservedPageRoutes: [...composition.reservedRoutes, ...composition.contentTypes.flatMap((type) => Object.values(type.routes))],
+        ...(composition.contentTypes.some((type) => type.publish) ? { publicationGating: true } : {}),
+        ...(locales.length > 1 ? { contentLocales: locales, navigationByLocale, localizedPaths } : {}),
+    });
     return {
         shell: {
-            ...shellRecipe,
-            outputContributions: shellOutputContributions,
+            ...configuredShell,
             validators: [{
                 id: 'shell.content-locale', phase: 'options',
                 validate: ({ options: shellOptions }) => shellOptions.defaultLocale === locale ? [] : [{ code: 'CONTENT_LOCALE_MISMATCH', message: 'shell.defaultLocale must match the content composition locale' }],
             }],
-            generate: ({ options: shellOptions }) => ({
-                files: buildShellFiles(shellOptions, navigationByLocale[locale]!, {
-                    ...options.shellConfiguration,
-                    ...(composition.contentTypes.some((type) => type.publish) ? { publicationGating: true } : {}),
-                    ...(locales.length > 1 ? { contentLocales: locales, navigationByLocale, localizedPaths } : {}),
-                }),
-            }),
         },
         content: {
             id: 'content.pages', version: '1.7.1', protocolVersion: 1,

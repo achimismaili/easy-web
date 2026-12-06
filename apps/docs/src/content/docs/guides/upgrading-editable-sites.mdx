@@ -1,0 +1,195 @@
+---
+title: Upgrading editable sites
+description: Core-authoritative schemas, editor mappings, manual adoption and the source/derived ownership boundary.
+---
+
+The opt-in editable homepage/pages/settings profile requires the forthcoming
+`@easy-web/core` and `@easy-web/cms-adapters` 1.16 release. These APIs are not
+available in registry 1.15. Existing sites that omit the option retain their
+existing imports and behavior. This guide concerns editable site collections,
+not a migration of every legacy CMS definition or an arbitrary Zod-to-CMS converter.
+
+## Ownership and ordinary upgrades
+
+Core owns `createEditableSiteSchemas`, `resolveEditableSiteSettings`,
+`editablePagePaths` and `editableSiteIntegration`, exported from
+`@easy-web/core/contracts`. The site owns its schema extensions, collection loader
+paths, route composition and editor metadata. `@easy-web/cms-adapters` owns
+`buildEditableSiteDecapConfig` and the supported `buildSchemaDecapConfig` compiler.
+Removing CMS does not remove core validation.
+
+Within a compatible stable major, update dependencies and the lockfile through a
+reviewed PR, then run `pnpm typecheck` and `pnpm build` and inspect routes, content,
+alternates and CMS forms. Do not rerun CLI create. Existing package imports and
+supported content must remain compatible; adding an opt-in feature can require
+deliberate local composition. The CLI itself is pre-1.0 and remains create-only;
+updates to it affect future generation, not existing sites.
+
+## Extend the authoritative schema and editor
+
+In `src/content/site.ts`, keep the collection loaders and use the extended schemas:
+
+```ts
+import { z } from 'astro/zod';
+import { createEditableSiteSchemas } from '@easy-web/core/contracts';
+
+const base = createEditableSiteSchemas(['en'] as const, 'en');
+export const siteSchemas = {
+  ...base,
+  page: base.page.extend({
+    capacity: z.number().int().min(0).max(1000).optional(),
+    tagline: z.string().min(1).refine(value => value === 'Approved'),
+    visitDate: z.iso.date().optional(),
+  }),
+};
+```
+
+`sitePages` must use `schema: siteSchemas.page`; `siteHome` uses
+`siteSchemas.home`; settings use
+`z.discriminatedUnion('kind', [siteSchemas.site, siteSchemas.navigation])`.
+UI mappings consume Astro `CollectionEntry<'sitePages'>` or `z.infer` from these
+schemas. Do not infer new storage types from the legacy CMS `InferData`:
+for example, this date-only property is a string, whereas legacy `field.date`
+infers a `Date`. Existing legacy APIs keep their existing semantics.
+
+In optional `src/config/site-editor.ts`, supply editor metadata, not another schema:
+
+```ts
+import { field, type EditableSiteEditorFields } from '@easy-web/cms-adapters';
+
+export const siteEditorFields = {
+  page: [
+    field.number('capacity', { label: 'Capacity', required: false }),
+    field.string('tagline', { label: 'Tagline' }),
+    field.date('visitDate', { label: 'Visit date', required: false }),
+  ],
+} satisfies EditableSiteEditorFields;
+```
+
+The admin route calls
+`buildEditableSiteDecapConfig(siteSchemas, ['en'] as const, cmsOptions, siteEditorFields)`.
+For composed content, concatenate its collections with those returned by the
+existing `buildContentCompositionDecapConfig(composition, cmsOptions)`.
+Keep the supplied locale tuple identical to the schema factory's locales.
+
+The compiler supports strict declared objects, homogeneous lists, string/text
+fields (nonempty and regex), boolean fields, string enums/selects, finite integer/number bounds,
+literal/enum hidden fields and ISO date-only strings. It derives supported
+constraints from the schema and normalizes the existing builders' standard
+whitespace guard; custom conflicting patterns, bounds, types, requiredness,
+missing/undeclared fields and unsupported exported constraints throw errors.
+Markdown `body` is an explicit Astro render-pipeline field, not frontmatter.
+Labels, widgets, storage paths, backend settings and other editor choices remain
+adapter-owned.
+
+Boolean mappings use the existing `field.boolean` editor initialization
+(unchecked/default false unless configured) but derive requiredness from the
+schema. Both `true` and `false` are valid boolean data; an omitted required
+property fails core validation. This does not change the legacy builder or add a
+storage default.
+
+**Editor checks are not equivalent to the complete schema.** Zod custom
+refinements are not represented by its public JSON Schema export. They remain
+active when Astro validates content, but the CMS may save a value they reject.
+Transforms, `Date` objects, unions, arbitrary formats, length rules beyond
+nonempty and other unsupported mappings require custom editor configuration.
+Optional means omitted/undefined here: empty strings and `null` are not silently
+normalized. In particular, a cleared optional date/number may save but fail the
+build. Choose explicit site normalization if needed; never silently weaken
+validation. No Zod internal inspection or universal conversion is performed.
+
+## Advanced explicit editor configuration
+
+An existing supported escape hatch is to supply a complete Decap config to
+`AdminPage`: use `buildDecapConfig` with `defineContentType`/`defineSingleton` and
+`field` builders, or a compatible explicitly typed config. Replace only the admin
+route's compiler call and import. You then own the full editor mappings, including
+locales, singleton files, fields and media paths.
+
+```astro
+---
+import AdminPage from '@easy-web/cms-adapters/components/AdminPage.astro';
+import { buildDecapConfig, defineContentType, field } from '@easy-web/cms-adapters';
+import { cmsOptions } from '../config/cms';
+
+const config = buildDecapConfig({
+  backend: {
+    name: 'azure', repo: cmsOptions.backend.repo,
+    tenant_id: cmsOptions.backend.tenantId, app_id: cmsOptions.backend.appId,
+    branch: cmsOptions.backend.branch,
+  },
+  mediaFolder: cmsOptions.mediaRoots[0],
+  publicFolder: '/' + cmsOptions.mediaRoots[0],
+  contentTypes: [defineContentType({
+    name: 'site_pages', label: 'Pages', folder: 'src/site-content/pages',
+    fields: [field.string('title', { label: 'Title' })],
+  })],
+});
+---
+<AdminPage config={config} />
+```
+
+This deliberately minimal example is **not a complete editor for the generated
+profile**: add its slug/summary fields, locales and home/settings singleton
+mappings before using it. Explicit configuration bypasses compiler checks, not
+core validation. Missing or invalid saved content can fail the build. Keep
+`src/content/site.ts`, its collection schemas and your UI contracts intact.
+
+## Manual adoption of older generated editable artifacts
+
+This is a one-time adoption of the earlier generated schema/helper copies, not a
+routine requirement for compatible upgrades. The draft editable profile was not
+published in 1.15; ordinary older CLI consumers do not need this migration.
+Existing handwritten equivalents can adopt the same boundary explicitly.
+Use a clean branch and retain a pre-change commit for rollback.
+
+1. Update core and optional CMS dependencies to the released runtime floor and
+   resolve/commit the lockfile. Do not use an unpublished registry version.
+2. In `src/content/site.ts`, replace copied base shapes with
+   `createEditableSiteSchemas(locales, defaultLocale)` as above. Reapply declared
+   local extensions before exporting `siteSchemas`. Keep all three collection
+   names, loader bases/patterns and explicit filename `generateId` functions
+   unchanged. Replace only their schema expressions as described above.
+3. In `src/lib/site.ts`, retain the base-path literal guard and both `getEntry`
+   calls. Retain the missing/wrong-kind settings guard. Replace copied sorting
+   and URL-prefix code with
+   `return resolveEditableSiteSettings(site.data, navigation.data, locale, basePath)`.
+4. In each editable `[slug].astro`, retain collection loading, rendering, layouts
+   and alternate-link composition. Replace the copied collision/translation
+   loop with `return editablePagePaths(entries, locale, roots, reservedRoutes)`.
+   Keep the existing locale, roots and complete reserved-route list as explicit
+   configuration; import the helper from `@easy-web/core/contracts`.
+5. In `astro.config.mjs`, replace only the inline `easy-web-site-base` integration
+   object with `editableSiteIntegration()`, imported from core/contracts.
+6. If CMS is selected, add `src/config/site-editor.ts` with explicit extension
+   mappings and change only the admin config call to the package compiler shown
+   above. Retain `src/config/cms.ts`, backend/branch/media settings and other
+   content collections.
+7. Run `pnpm typecheck` and `pnpm build`; compare routes, canonical/alternates,
+   navigation, owner-edited content and Decap forms against the pre-change build.
+   Roll back the reviewed source/dependency changes if the comparison fails.
+
+**Unchanged:** Markdown/frontmatter, JSON settings, images, owner content, loader
+paths, collection names, local UI/page composition, credentials and hosting.
+There is no automatic data migration, overwrite, deployment or regeneration.
+Do not remove custom fields to make validation pass.
+
+## Remove CMS and prepare for a future updater
+
+Remove only the admin route, `src/config/cms.ts`, `src/config/site-editor.ts`,
+CMS preview import/integration and the CMS dependency. Retain core schemas,
+content, layouts, mappings and all unrelated integrations. Update the lockfile
+and rerun the site checks. Keep any still-needed Markdown processor configuration.
+
+Today all generated source files become site-owned. Only build output, including
+the rendered admin configuration, is derived and replaceable by a normal build.
+Source extensions/editor metadata are never overwrite targets.
+
+A future updater can reuse these stable imports and pure compiler boundary:
+first propose a dependency/lockfile update; for a named manual adoption, show the
+exact source diff and require review. Any future derived-source artifact must
+have explicit ownership and a path allowlist; refuse user-modified files and
+never migrate/delete content implicitly. Keeping algorithms package-owned makes
+routine upgrades dependency-only rather than requiring such rewriting. No
+updater command, ownership manifest or speculative synchronization infrastructure
+exists now.

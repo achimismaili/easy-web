@@ -2,6 +2,23 @@
 
 Phase-1 create-only CLI. Generation is offline by default; installation is explicit.
 
+The CLI establishes a maintainable, upgradeable website structure; it does not
+finish the website. Content, custom features, integration setup and deployment
+remain developer-owned. Compatible package updates should not require rerunning
+the generator: shared behavior belongs in packages, while generated configuration
+and composition remain site-owned. Core content contracts must stay extensible
+across CMS/storage/UI, and non-core integrations must remain removable.
+See the [upgradeability-first standards](../../apps/docs/src/content/docs/architecture/index.mdx#upgradeability-first-standards).
+There is no existing-site regeneration or automatic upgrade command.
+
+Editable profiles use package-owned core schemas/runtime helpers and build-time
+CMS compilation, with explicit site schema extensions and editor-only mappings.
+Editor checks cover only supported constraints; core validation remains
+authoritative, including after CMS removal. Advanced explicit editor configuration
+can save invalid data that fails the build. See the
+[manual adoption and upgrade guide](../../apps/docs/src/content/docs/guides/upgrading-editable-sites.mdx)
+for the exact source/derived boundary and future-update design; no updater exists.
+
 ```sh
 easy-web create --config ./create.json --json
 # Equivalent explicit offline form:
@@ -31,6 +48,71 @@ Use an absolute HTTP(S) URL without credentials, query parameters or a fragment.
 This is public configuration, not content or deployment provisioning. If omitted,
 the existing `https://replace-with-your-domain.example` placeholder is preserved;
 replace it before publishing the site. Invalid URLs fail before target creation.
+
+### Editable pages and configurable presentation
+
+Set `recipes.shell.editablePages: true` for an editable homepage, Markdown pages
+and site/navigation settings. It works without other content collections; add
+the usual `recipes.cms` backend/media configuration to expose them in Decap.
+No site-wide authentication is added.
+
+```json
+{
+  "target": "./new-site",
+  "recipes": {
+    "shell": {
+      "siteName": "Example Site",
+      "siteUrl": "https://example.com",
+      "editablePages": true,
+      "headerVariant": "flyout",
+      "theme": {
+        "light": { "primary": "#245788", "onPrimary": "#ffffff" },
+        "dark": { "primary": "#8ab9ea", "onPrimary": "#111827" },
+        "fonts": { "sans": ["Example Sans", "system-ui", "sans-serif"] }
+      }
+    }
+  }
+}
+```
+
+The generated `src/site-content/` contains `home/<locale>.md`, `pages/*.md`
+(or `pages/<locale>/*.md` for DE/EN), and `settings/site.json` plus
+`settings/navigation.json`. Pages use title, summary, slug and Markdown body;
+their slugs become top-level URLs such as `/contact/`. The second locale uses
+its prefix, such as `/en/contact/`, and `translationKey` pairs translated pages.
+Duplicate slugs/translations and routes reserved by the shell or configured
+collections fail the build. The homepage is a fixed CMS file, not a deletable
+folder entry. Site name, main/legal navigation and optional skip-link labels
+are consumed by the layout, not unused editor forms. Missing settings fail
+explicitly. Legal links initially remain empty: the site owner supplies legal
+content and navigation.
+
+`headerVariant` selects `standard` (the unchanged default), `centered`,
+`hide-on-scroll` or `flyout`; only flyout renders nested navigation. `theme.light`
+and `theme.dark` accept hexadecimal values for the existing semantic color tokens:
+`surface`, `onSurface`, `surfaceMuted`, `primary`, `onPrimary`, `border`, `muted`,
+`danger`, `onDanger`, `accent` and `link`. `theme.fonts.sans` and `.mono` accept
+ordered font-family arrays; these select installed fonts, not download them.
+Theme configuration generates `src/styles/site.css`, retaining unconfigured
+tokens and system/explicit light/dark switching. Colors, fonts and header choice
+remain CLI/site configuration, not CMS fields. The owner must check contrast
+and provide any custom font assets.
+
+Set `recipes.content.presentation.<content-type-id>.photosLayout: "lightbox"`
+to use the shared accessible lightbox for a photo-bearing content type.
+The sibling `imageFallback: "first-photo"` requires `photos` plus
+`image` with `imageOptional: true`; explicit covers win, otherwise the first photo
+supplies cards, detail cover and SEO image. Empty photo lists still render no
+cover. Omission preserves the existing plain grid and no-fallback behavior.
+These are recipe presentation choices, not fields in the entity composition.
+Unknown content IDs or incompatible trait selections fail before target creation.
+
+Page editing without CMS needs core `^1.10.0`; lightbox generation needs core
+`^1.15.0`. CMS page editing and nonstandard headers require the forthcoming
+`^1.16.0` family APIs. Do not install those new profiles from the registry before
+that release is available. Default profiles retain their existing runtime floors.
+All options remain create-only: they never rewrite an existing site, deploy,
+provision resources or author production content.
 
 Generated runtime minima follow the APIs emitted by the selected recipes:
 shell-only uses core `^1.5.0`; single-locale unordered content collections require core

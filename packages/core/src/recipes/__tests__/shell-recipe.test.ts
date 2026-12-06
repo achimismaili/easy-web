@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import corePackage from '../../../package.json' with { type: 'json' };
-import { buildShellFiles, shellRecipe } from '../shell-recipe.js';
+import { buildShellFiles, createShellRecipe, shellRecipe } from '../shell-recipe.js';
 
 const CONTRIBUTION_FILE_PATH: Record<string, string> = {
     'shell.astro-config': 'astro.config.mjs',
@@ -98,6 +98,40 @@ describe('shell recipe', () => {
         expect(manifest.dependencies['@easy-web/cms-adapters']).toBeUndefined();
         expect(manifest.dependencies.sharp).toBeUndefined();
         expect(shellRecipe.compatibleRuntimeRange).toBe('^1.5.0');
+    });
+
+    it('declares editable content and top-level page routes only when requested', async () => {
+        const options = shellRecipe.optionsSchema.parse({ editablePages: true });
+        const recipe = createShellRecipe(options);
+        const output = await recipe.generate({ options, capabilities: [], contributions: [] });
+        const paths = output.files.map(({ path }) => path);
+        expect(JSON.parse(String(output.files.find(({ path }) => path === 'package.json')?.content)).dependencies['@easy-web/core']).toBe('^1.16.0');
+        expect(recipe.compatibleRuntimeRange).toBe('^1.16.0');
+        expect(paths).toContain('src/pages/[slug].astro');
+        expect(paths).toContain('src/site-content/home/en.md');
+        expect(paths).toContain('src/site-content/settings/navigation.json');
+        expect(new Set(recipe.outputContributions.map(({ id }) => id)).size).toBe(recipe.outputContributions.length);
+        expect(output.files.find(({ path }) => path === 'src/layouts/Base.astro')?.content).toContain('await readSiteSettings');
+        expect(output.files.find(({ path }) => path === 'src/pages/index.astro')?.content).toContain("getEntry('siteHome'");
+        expect(buildShellFiles({}).some(({ path }) => path.startsWith('src/site-content'))).toBe(false);
+    });
+
+    it('configures only validated tokens, font families and existing header variants', () => {
+        const files = buildShellFiles({
+            headerVariant: 'centered',
+            theme: { light: { primary: '#123abc' }, dark: { primary: '#cba321' }, fonts: { sans: ['Example Sans', 'SYSTEM-UI'] } },
+        });
+        expect(files.find(({ path }) => path === 'src/layouts/Base.astro')?.content).toContain('HeaderCentered.astro');
+        const css = files.find(({ path }) => path === 'src/styles/site.css')!.content;
+        expect(css).toContain('--ew-font-sans: "Example Sans", system-ui;');
+        expect(css).toContain('@media (prefers-color-scheme: dark)');
+        expect(css).toContain(':root[data-theme="dark"]');
+        expect(buildShellFiles({}).some(({ path }) => path === 'src/styles/site.css')).toBe(false);
+        for (const options of [
+            { headerVariant: 'unknown' }, { theme: { light: { unknown: '#123abc' } } },
+            { theme: { light: { primary: '#123abc; color: red' } } },
+            { theme: { fonts: { sans: ['Example; } body { color: red'] } } },
+        ]) expect(shellRecipe.optionsSchema.safeParse(options).success).toBe(false);
     });
 
     it('opts only localized content shells into manual routes and rendered sitemap alternates', () => {

@@ -7,6 +7,13 @@ description: Generate a new site with the easy-web CLI, or set one up by hand
 
 `@easy-web/cli` is a config-driven, create-only generator. It requires **Node.js 24 or later** and runs on the machine that creates the site. Nothing from it ships inside the site you generate, and it never deploys anything or touches a cloud resource.
 
+Its primary goal is an **upgradeable, maintainable structure**, not a finished
+website. You still develop content, customization and integrations and own
+deployment. Ordinary compatible easy-web updates should arrive through package
+dependencies, not regeneration of your site. Extensible content contracts and
+removable add-ons are the foundation; see the
+[upgradeability-first standards](../architecture/#upgradeability-first-standards).
+
 Describe the site in a JSON file:
 
 ```json
@@ -39,6 +46,81 @@ It must be an absolute HTTP(S) URL without credentials, query parameters or a
 fragment. Omit it to retain the existing placeholder, which must be replaced
 before publishing the site. An invalid URL is rejected before target creation;
 this option does not deploy or configure a cloud resource.
+
+### Editable homepage and pages
+
+Opt in with `recipes.shell.editablePages: true`. This generates a fixed homepage,
+Markdown pages and consumed site/navigation settings under `src/site-content/`.
+Add the usual CMS backend/media configuration to edit them through Decap;
+no other content collection is required just to enable the editor.
+
+Pages have `title`, `summary`, `slug` and a Markdown body. The slug supplies a
+top-level route such as `/contact/`, or `/en/contact/` in a bilingual DE/EN site.
+`translationKey` connects translated pages. Duplicate or reserved routes and
+duplicate translations fail the build. `home/<locale>.md` is a fixed file in
+the editor; `settings/site.json` supplies the site name, and
+`settings/navigation.json` supplies main/legal navigation and optional skip-link
+labels. Missing settings fail rather than silently reverting to placeholders.
+The generated legal navigation is empty until the site owner configures it.
+
+The editable profile imports package-owned schemas, navigation and page-routing
+helpers. `src/content/site.ts` owns explicit local schema extensions; optional
+`src/config/site-editor.ts` owns their editor-only mappings. CMS configuration is
+compiled during the Astro build, not frozen in an overwritten source file.
+Core validation remains active without CMS.
+
+For exact extension examples, editor limitations, removal and manual adoption of
+older generated artifacts, see [Upgrading editable sites](../../guides/upgrading-editable-sites/).
+Editor validation is only a supported subset: custom refinements can allow a CMS
+save that subsequently fails the build. Advanced developers may supply explicit
+Decap configuration, but must not remove the authoritative collection schemas.
+There is no existing-site update or overwrite command.
+
+### Theme and header choices
+
+Configure presentation during creation, independently of CMS content:
+
+```json
+{
+  "target": "./new-site",
+  "recipes": {
+    "shell": {
+      "siteName": "Example Site",
+      "siteUrl": "https://example.com",
+      "editablePages": true,
+      "headerVariant": "centered",
+      "theme": {
+        "light": { "primary": "#245788", "onPrimary": "#ffffff" },
+        "dark": { "primary": "#8ab9ea", "onPrimary": "#111827" },
+        "fonts": { "sans": ["Example Sans", "system-ui", "sans-serif"] }
+      }
+    }
+  }
+}
+```
+
+Header variants are `standard`, `centered`, `hide-on-scroll` and `flyout`;
+only flyout displays nested navigation. Omission keeps the standard header.
+`theme.light` and `.dark` override existing semantic tokens using hex colors;
+`theme.fonts.sans` and `.mono` select ordered font families, without downloading
+fonts. Generated `src/styles/site.css` preserves unconfigured tokens and
+system/explicit theme switching. These are CLI/site configuration, not CMS
+fields; font assets and accessible color contrast remain the owner's job.
+
+Photo-bearing content types can opt into
+`recipes.content.presentation.<content-type-id>.photosLayout: "lightbox"` and
+the sibling `imageFallback: "first-photo"`. These are presentation settings,
+not entity-composition fields. Fallback requires the `photos` and optional
+`image` traits. An explicit cover wins; otherwise the first photo supplies the
+cover and SEO image. Empty photos still mean no image. Without these options,
+the existing plain grid and no-fallback behavior remain unchanged.
+
+CMS page editing and nonstandard headers require the forthcoming core/CMS
+`^1.16.0` APIs; wait for the normal release before installing those profiles
+from npm. Page editing without CMS uses core `^1.10.0`, and lightbox profiles
+use at least core `^1.15.0`. The CLI only generates architecture and neutral
+placeholders. Content entry, legal notices, publishing and deployment remain
+separate owner-controlled steps.
 
 ### Generate content pages without CMS
 

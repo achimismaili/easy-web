@@ -10,6 +10,7 @@ Baseline `@easy-web/*` package family — a shared Astro component and integrati
 - **Documentation**: [achim.ismaili.de/easy-web/docs](https://achim.ismaili.de/easy-web/docs/)
 - **Technology map** — which technologies each package uses, which Node.js and Astro versions are recommended or supported, and how each one is validated: [achim.ismaili.de/easy-web/docs/architecture/technology-map](https://achim.ismaili.de/easy-web/docs/architecture/technology-map/)
 - **Architecture** — package graph, release flow, how one change propagates to every site, and the single-source SEO model: [`docs/architecture.md`](docs/architecture.md)
+- **Upgradeability-first standards** — maintainable CLI output, extensible content contracts and removable integrations: [architecture guidance](apps/docs/src/content/docs/architecture/index.mdx#upgradeability-first-standards)
 - **Design system** — the `--ew-*` tokens and the component contract: [`DESIGN.md`](DESIGN.md)
 
 ## Packages
