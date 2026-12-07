@@ -84,6 +84,14 @@ Light values are declared in `:root`. Dark values apply under `[data-theme="dark
 - Primary marks actions, links and the keyboard focus ring. The one decorative use is the `Prose` blockquote rule; nothing else decorative takes it.
 - Instance-only tokens are not part of the system (see finding F11).
 
+Optional header component hooks preserve existing defaults:
+`--ew-header-brand-color` falls back to `--ew-on-surface`, and
+`--ew-header-actions-border-width` falls back to `--ew-border-width` or `1px`.
+All four header variants support both hooks. The action width controls desktop
+and mobile separators, not the header boundary or focus outlines. These hooks
+are resolved at their use sites, not initialized globally, so scoped overrides
+remain independent.
+
 ### Light and dark
 
 - Three theme states: explicit light (`data-theme="light"` on `<html>`), explicit dark (`data-theme="dark"`), and unset, which follows `prefers-color-scheme`.

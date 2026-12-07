@@ -84,7 +84,7 @@ const logoImage = !logo ? undefined : typeof logo === 'string' ? { src: logo, al
     font-family: var(--ew-font-heading, var(--ew-font-sans));
     font-size: var(--ew-text-lg);
     font-weight: var(--ew-font-heading-weight, 700);
-    color: var(--ew-on-surface);
+    color: var(--ew-header-brand-color, var(--ew-on-surface));
     text-decoration: none;
     letter-spacing: -0.01em;
   }
@@ -147,7 +147,7 @@ const logoImage = !logo ? undefined : typeof logo === 'string' ? { src: logo, al
     display: flex;
     align-items: center;
     gap: var(--ew-space-2);
-    border-left: var(--ew-border-width, 1px) solid var(--ew-border);
+    border-left: var(--ew-header-actions-border-width, var(--ew-border-width, 1px)) solid var(--ew-border);
     padding-left: var(--ew-space-3);
     margin-left: var(--ew-space-1);
   }
@@ -181,7 +181,7 @@ const logoImage = !logo ? undefined : typeof logo === 'string' ? { src: logo, al
       padding-left: 0;
       margin-left: 0;
       padding-top: var(--ew-space-3);
-      border-top: var(--ew-border-width, 1px) solid var(--ew-border);
+      border-top: var(--ew-header-actions-border-width, var(--ew-border-width, 1px)) solid var(--ew-border);
     }
     /* Toggle icon swap when open */
     .ew-header__menu-btn[aria-expanded="true"] .ew-header__menu-icon--open { display: none; }

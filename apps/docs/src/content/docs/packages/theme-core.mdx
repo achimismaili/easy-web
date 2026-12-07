@@ -100,6 +100,19 @@ native heading's CSS. Core's ordinary panel/control/divider borders default to `
 focus outlines and intentional accent borders retain their existing widths.
 Setting `--ew-border-width: 0` removes ordinary borders, not focus indicators.
 
+All four header variants also support `--ew-header-brand-color` (default:
+`--ew-on-surface`) and `--ew-header-actions-border-width` (default:
+`--ew-border-width`, or `1px`). The latter controls both the desktop action
+separator and its mobile counterpart, independently of the header's bottom border.
+Existing headers keep their appearance when these hooks are unset.
+
+For example, set the brand color to `var(--ew-primary)` and the action separator
+width to `0px` in the site's stylesheet. To remove only a theme toggle's border,
+use the header's public `actions` slot and wrap `ThemeToggle` in a site-owned
+element with `--ew-border-width: 0px`. Its hover and keyboard-focus styling remain
+package-owned. These are optional dependency-upgrade hooks; existing sites do not
+need regeneration or layout changes unless they choose to adopt them.
+
 ## API
 
 ### `noFlashScript`
