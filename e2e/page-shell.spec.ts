@@ -2,6 +2,31 @@ import { expect, test } from '@playwright/test';
 
 const showcaseUrl = process.env.SHOWCASE_TEST_URL ?? 'http://127.0.0.1:4322/easy-web';
 
+test('header brand and action-divider hooks preserve defaults and independent borders', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  for (const header of ['standard', 'centered', 'hide-on-scroll', 'flyout']) {
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${showcaseUrl}/testing/page-shell/${header}/`);
+      const brand = page.locator('header a[class*="__brand"]');
+      const actions = page.locator('header div[class$="__actions"]');
+      const border = width === 375 ? 'border-top-width' : 'border-left-width';
+      await expect(brand).toHaveCSS('color', 'rgb(17, 24, 39)');
+      await expect(actions).toHaveCSS(border, '1px');
+
+      await page.addStyleTag({ content: `:root {
+        --ew-header-brand-color: rgb(206, 3, 9);
+        --ew-header-actions-border-width: 0px;
+        --ew-border-width: 3px;
+      }` });
+      await expect(brand).toHaveCSS('color', 'rgb(206, 3, 9)');
+      await expect(actions).toHaveCSS(border, '0px');
+      await expect(page.locator('header')).toHaveCSS('border-bottom-width', '3px');
+      await expect(page.locator('.ew-theme-toggle')).toHaveCSS('border-top-width', '3px');
+    }
+  }
+});
+
 for (const header of ['standard', 'centered', 'hide-on-scroll', 'flyout']) {
   for (const width of [375, 1280]) {
     test(`${header} keeps the keyboard skip link above the header at ${width}px`, async ({ page }) => {
