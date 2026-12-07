@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.18.0
+
+### Minor Changes
+
+- 1920fb4: Add optional brand-color and action-separator-width hooks to all header variants, preserving existing defaults and keyboard focus styling. Sites can theme header chrome without overriding component internals.
+
 ## 1.17.0
 
 ### Minor Changes

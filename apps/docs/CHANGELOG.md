@@ -1,5 +1,12 @@
 # docs
 
+## 0.0.15
+
+### Patch Changes
+
+- Updated dependencies [1920fb4]
+  - @easy-web/core@1.18.0
+
 ## 0.0.14
 
 ### Patch Changes

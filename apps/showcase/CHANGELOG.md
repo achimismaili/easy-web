@@ -1,5 +1,12 @@
 # showcase
 
+## 0.0.32
+
+### Patch Changes
+
+- Updated dependencies [1920fb4]
+  - @easy-web/core@1.18.0
+
 ## 0.0.31
 
 ### Patch Changes
