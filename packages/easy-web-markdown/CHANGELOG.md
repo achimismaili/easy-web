@@ -1,5 +1,12 @@
 # @achimismaili/easy-web-markdown
 
+## 1.17.0
+
+### Patch Changes
+
+- Updated dependencies [c96605b]
+  - @easy-web/core@1.17.0
+
 ## 1.16.0
 
 ### Patch Changes

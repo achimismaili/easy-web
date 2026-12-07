@@ -1,5 +1,16 @@
 # Changelog — @itci/easy-web-cms-adapters
 
+## 1.17.0
+
+### Patch Changes
+
+- c96605b: Initialize generated document themes with the existing no-flash helper and explicit document token styling, and align native color-scheme with theme selection. Add optional heading-family/weight and ordinary border-width hooks while preserving existing component defaults and runtime floors.
+
+  Add localized Slug help explaining that navigation and other links are maintained separately, without rewriting links or changing validation. Document one-time theme adoption for older generated layouts without regeneration.
+
+- Updated dependencies [c96605b]
+  - @easy-web/core@1.17.0
+
 ## 1.16.0
 
 ### Minor Changes

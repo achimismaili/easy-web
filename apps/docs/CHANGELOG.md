@@ -1,5 +1,12 @@
 # docs
 
+## 0.0.14
+
+### Patch Changes
+
+- Updated dependencies [c96605b]
+  - @easy-web/core@1.17.0
+
 ## 0.0.13
 
 ### Patch Changes
