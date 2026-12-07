@@ -125,6 +125,10 @@ the exact intended package versions on npm before declaring a release available,
 especially after a failed or partial run. The two bellwethers gate the action;
 they do not prove that every package was published. Publishing belongs to the
 existing GitHub Actions flow, not a local `npm publish` or token-based fallback.
+If a main push produces no Release run, inspect GitHub Actions for startup
+failures and the [GitHub status page](https://www.githubstatus.com/) before
+retrying through the existing reviewed main-branch workflow. A merged feature PR
+or a successful PR check alone does not mean the Release workflow ran.
 The workflow uses OIDC Trusted Publishing and package manifests opt into
 provenance. An attestation identifies the build source; it does not prove
 compatibility, complete publication or consumer adoption.
