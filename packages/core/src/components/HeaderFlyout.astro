@@ -112,7 +112,7 @@ const dropdownIdPrefix = `${navId}-dropdown`;
     top: 0;
     z-index: var(--ew-z-sticky, 1100);
     background: var(--ew-surface);
-    border-bottom: 1px solid var(--ew-border);
+    border-bottom: var(--ew-border-width, 1px) solid var(--ew-border);
   }
   .ew-header-flyout__inner {
     display: flex;
@@ -123,9 +123,9 @@ const dropdownIdPrefix = `${navId}-dropdown`;
     padding: var(--ew-space-3) var(--ew-space-5);
   }
   .ew-header-flyout__brand {
-    font-family: var(--ew-font-sans);
+    font-family: var(--ew-font-heading, var(--ew-font-sans));
     font-size: var(--ew-text-lg);
-    font-weight: 700;
+    font-weight: var(--ew-font-heading-weight, 700);
     color: var(--ew-on-surface);
     text-decoration: none;
     letter-spacing: -0.01em;
@@ -212,7 +212,7 @@ const dropdownIdPrefix = `${navId}-dropdown`;
     left: 0;
     min-width: 12rem;
     background: var(--ew-surface);
-    border: 1px solid var(--ew-border);
+    border: var(--ew-border-width, 1px) solid var(--ew-border);
     border-radius: var(--ew-radius-md);
     padding: var(--ew-space-2);
     list-style: none;
@@ -241,7 +241,7 @@ const dropdownIdPrefix = `${navId}-dropdown`;
     display: flex;
     align-items: center;
     gap: var(--ew-space-2);
-    border-left: 1px solid var(--ew-border);
+    border-left: var(--ew-border-width, 1px) solid var(--ew-border);
     padding-left: var(--ew-space-3);
     margin-left: var(--ew-space-1);
   }
@@ -259,7 +259,7 @@ const dropdownIdPrefix = `${navId}-dropdown`;
       flex-direction: column;
       align-items: stretch;
       background: var(--ew-surface);
-      border-bottom: 1px solid var(--ew-border);
+      border-bottom: var(--ew-border-width, 1px) solid var(--ew-border);
       padding: var(--ew-space-4) var(--ew-space-5);
       gap: var(--ew-space-4);
     }
@@ -286,7 +286,7 @@ const dropdownIdPrefix = `${navId}-dropdown`;
       padding-left: 0;
       margin-left: 0;
       padding-top: var(--ew-space-3);
-      border-top: 1px solid var(--ew-border);
+      border-top: var(--ew-border-width, 1px) solid var(--ew-border);
     }
     .ew-header-flyout__menu-btn[aria-expanded="true"] .ew-header-flyout__menu-icon--open { display: none; }
     .ew-header-flyout__menu-btn[aria-expanded="true"] .ew-header-flyout__menu-icon--close { display: block; }

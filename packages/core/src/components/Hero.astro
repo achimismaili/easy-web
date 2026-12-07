@@ -42,9 +42,9 @@ const { title, subtitle, ctaLabel, ctaHref, variant = 'centered', class: classNa
     text-align: left;
   }
   .ew-hero__title {
-    font-family: var(--ew-font-sans);
+    font-family: var(--ew-font-heading, var(--ew-font-sans));
     font-size: var(--ew-text-3xl);
-    font-weight: 800;
+    font-weight: var(--ew-font-heading-weight, 800);
     line-height: var(--ew-leading-tight);
     color: var(--ew-on-surface);
     margin: 0;

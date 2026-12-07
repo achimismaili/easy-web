@@ -26,23 +26,27 @@ const { class: className } = Astro.props;
     margin: 0 auto;
   }
 
+  :global(:where(.ew-prose__inner :is(h1, h2, h3, h4, h5, h6))) {
+    font-family: var(--ew-font-heading, inherit);
+  }
+
   .ew-prose__inner :global(h1) {
     font-size: var(--ew-text-3xl);
-    font-weight: 700;
+    font-weight: var(--ew-font-heading-weight, 700);
     line-height: var(--ew-leading-tight);
     margin: var(--ew-space-7) 0 var(--ew-space-4);
   }
 
   .ew-prose__inner :global(h2) {
     font-size: var(--ew-text-xl);
-    font-weight: 700;
+    font-weight: var(--ew-font-heading-weight, 700);
     line-height: var(--ew-leading-tight);
     margin: var(--ew-space-7) 0 var(--ew-space-3);
   }
 
   .ew-prose__inner :global(h3) {
     font-size: var(--ew-text-lg);
-    font-weight: 600;
+    font-weight: var(--ew-font-heading-weight, 600);
     line-height: var(--ew-leading-tight);
     margin: var(--ew-space-6) 0 var(--ew-space-3);
   }
@@ -51,7 +55,7 @@ const { class: className } = Astro.props;
   .ew-prose__inner :global(h5),
   .ew-prose__inner :global(h6) {
     font-size: var(--ew-text-base);
-    font-weight: 600;
+    font-weight: var(--ew-font-heading-weight, 600);
     line-height: var(--ew-leading-tight);
     margin: var(--ew-space-5) 0 var(--ew-space-2);
   }
@@ -123,7 +127,7 @@ const { class: className } = Astro.props;
 
   .ew-prose__inner :global(hr) {
     border: none;
-    border-top: 1px solid var(--ew-border);
+    border-top: var(--ew-border-width, 1px) solid var(--ew-border);
     margin: var(--ew-space-6) 0;
   }
 
@@ -142,7 +146,7 @@ const { class: className } = Astro.props;
 
   .ew-prose__inner :global(th),
   .ew-prose__inner :global(td) {
-    border: 1px solid var(--ew-border);
+    border: var(--ew-border-width, 1px) solid var(--ew-border);
     padding: var(--ew-space-2) var(--ew-space-3);
     text-align: left;
   }

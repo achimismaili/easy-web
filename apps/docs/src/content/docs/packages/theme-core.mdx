@@ -30,6 +30,76 @@ import '@easy-web/theme-core/tokens.css';
 
 The stylesheet defines CSS custom properties under `:root` for the default (light) theme and re-declares them inside `[data-theme="dark"]` for dark mode. All `--ew-*` variables are available globally once this sheet is loaded.
 
+### Document styling and older generated layouts
+
+Native `color-scheme` alignment and the heading/border hooks below require core
+1.17 or later. Until that release is published, validate with packed candidates
+rather than installing an unpublished registry version. The helper and token
+imports used for document wiring already exist at the older supported shell floors.
+
+Tokens do not reset the document's layout or font. New CLI shells explicitly apply
+the document background, text colour and font, and run the package-owned theme
+initializer before rendering. The token stylesheet also aligns native controls'
+`color-scheme` with light/dark selection and the system preference; its
+zero-specificity rules allow explicit site CSS to override that choice.
+
+An older generated `src/layouts/Base.astro` without this wiring needs one deliberate
+adoption step. **Do not regenerate the site.** Keep existing composition and local
+styles, import the existing helpers/tokens, insert the script into `<head>`, and
+merge these declarations into its document styling:
+
+```astro
+---
+import { noFlashScript } from '@easy-web/core/theme';
+import '@easy-web/core/styles/tokens.css';
+---
+<html>
+  <head>
+    <script is:inline set:html={noFlashScript}></script>
+    <!-- Keep existing head content. -->
+  </head>
+  <body><slot /></body>
+</html>
+<style is:global>
+  body {
+    margin: 0;
+    background: var(--ew-surface);
+    color: var(--ew-on-surface);
+    font-family: var(--ew-font-sans);
+  }
+</style>
+```
+
+This exception covers only missing document wiring in older generated layouts:
+the create-only CLI cannot safely rewrite a site-owned layout. These few
+declarations are local design choices referencing package tokens, not copied
+theme algorithms. Retain intentional margins and other custom document styles.
+Theme initialization, token values and component behavior continue to receive
+dependency updates. See [Upgrading editable sites](../../guides/upgrading-editable-sites/#document-theme-adoption)
+for the same adoption boundary.
+
+### Heading and border customization
+
+Override these optional hooks in the site's stylesheet, without targeting scoped
+component internals:
+
+```css
+:root {
+  --ew-font-heading: "Example Display", sans-serif;
+  --ew-font-heading-weight: 400;
+  --ew-border-width: 3px;
+}
+```
+
+Font assets, `@font-face`, licensing and preloads remain site-owned. Heading family
+applies to core's semantic headings, prose headings and header brand text, not navigation,
+body copy or buttons. With no override, titles retain their existing sans family
+and individual weights; prose headings retain their inherited body family.
+`--ew-font-heading-weight` overrides component-assigned heading weights, not every
+native heading's CSS. Core's ordinary panel/control/divider borders default to `1px`;
+focus outlines and intentional accent borders retain their existing widths.
+Setting `--ew-border-width: 0` removes ordinary borders, not focus indicators.
+
 ## API
 
 ### `noFlashScript`
@@ -105,7 +175,7 @@ A deeply-nested constant object that maps every design-token category to its cor
 
 **Signature:** `const tokens: Tokens`
 
-Categories: `color`, `font`, `text`, `leading`, `space`, `radius`, `shadow`, `motion`, `zIndex`.
+Categories: `color`, `font`, `text`, `leading`, `space`, `radius`, `border`, `shadow`, `motion`, `zIndex`.
 
 ```typescript
 import { tokens } from '@easy-web/theme-core';
@@ -147,6 +217,8 @@ Type of the keys of `breakpoints`.
 | Color | `--ew-primary`, `--ew-surface`, `--ew-border` | Semantic colours |
 | Color ramps | `--ew-neutral-50` … `--ew-neutral-950` | 11-step neutral and primary ramps |
 | Typography | `--ew-font-sans`, `--ew-text-base` | Font families and modular type scale |
+| Headings | `--ew-font-heading`, `--ew-font-heading-weight` | Optional component title overrides with existing fallbacks |
+| Border | `--ew-border-width` | Ordinary border width; default `1px` |
 | Spacing | `--ew-space-0` … `--ew-space-12` | Spacing scale |
 | Radius | `--ew-radius-sm` … `--ew-radius-full` | Border radius |
 | Shadow | `--ew-shadow-xs` … `--ew-shadow-2xl` | Box shadows |

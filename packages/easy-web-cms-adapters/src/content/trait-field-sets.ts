@@ -10,6 +10,9 @@ function labels(options: TraitFieldOptions) {
     return {
         title: en ? 'Title' : 'Titel',
         slug: 'Slug',
+        slugHint: en
+            ? 'Changing the slug changes the page URL. Navigation and other links are maintained separately and are not updated automatically.'
+            : 'Eine Änderung des Slugs ändert die Seiten-URL. Navigation und andere Links werden separat gepflegt und nicht automatisch aktualisiert.',
         summary: en ? 'Summary' : 'Zusammenfassung',
         body: en ? 'Content' : 'Inhalt',
         image: en ? 'Image' : 'Bild',
@@ -35,7 +38,7 @@ function fieldsForTrait(trait: ContentTrait, options: TraitFieldOptions): readon
         case 'title':
             return [field.string('title', { label: label.title })];
         case 'slug':
-            return [field.string('slug', { label: label.slug, pattern: ['^[a-z0-9]+(?:-[a-z0-9]+)*$', 'Use lowercase kebab-case.'] })];
+            return [field.string('slug', { label: label.slug, hint: label.slugHint, pattern: ['^[a-z0-9]+(?:-[a-z0-9]+)*$', 'Use lowercase kebab-case.'] })];
         case 'summary':
             return [field.text('summary', { label: label.summary })];
         case 'body':
