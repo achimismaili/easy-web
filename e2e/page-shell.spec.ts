@@ -43,3 +43,111 @@ for (const header of ['standard', 'centered', 'hide-on-scroll', 'flyout']) {
     });
   }
 }
+
+  for (const [stored, system, expected] of [
+    ['dark', 'light', 'dark'],
+    ['light', 'dark', 'light'],
+    [undefined, 'dark', 'dark'],
+    [undefined, 'light', 'light'],
+  ] as const) {
+    test(`document initializes ${stored ?? 'system'} theme before body rendering with ${system} OS preference`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: system });
+      await page.addInitScript((preference) => {
+        if (preference) localStorage.setItem('ew-theme', preference);
+        else localStorage.removeItem('ew-theme');
+        const observer = new MutationObserver(() => {
+          if (!document.body) return;
+          document.documentElement.dataset.themeAtBody = document.documentElement.dataset.theme ?? 'system';
+          observer.disconnect();
+        });
+        observer.observe(document, { subtree: true, childList: true });
+      }, stored);
+      await page.goto(`${showcaseUrl}/testing/page-shell/standard/`);
+
+      await expect(page.locator('html')).toHaveAttribute('data-theme-at-body', stored ?? 'system');
+      const documentStyle = await page.locator('body').evaluate((body) => ({
+        background: getComputedStyle(body).backgroundColor,
+        text: getComputedStyle(body).color,
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+      }));
+      expect(documentStyle).toEqual(
+        expected === 'dark'
+          ? { background: 'rgb(17, 24, 39)', text: 'rgb(249, 250, 251)', scheme: 'dark' }
+          : { background: 'rgb(255, 255, 255)', text: 'rgb(17, 24, 39)', scheme: 'light' }
+      );
+    });
+  }
+
+  test('heading and border hooks preserve defaults, scoped fonts and focus indicators', async ({ page }) => {
+    const styles = () =>
+      page.evaluate(() => {
+        const read = (selector: string) => {
+          const element = document.querySelector(selector);
+          if (!element) throw new Error(`Missing style fixture: ${selector}`);
+          const style = getComputedStyle(element);
+          return {
+            family: style.fontFamily,
+            weight: style.fontWeight,
+            top: style.borderTopWidth,
+            bottom: style.borderBottomWidth,
+            left: style.borderLeftWidth,
+          };
+        };
+        return {
+          body: read('body'),
+          brand: read('header a[class*="__brand"]'),
+          header: read('header'),
+          hero: read('.ew-hero__title'),
+          copy: read('.ew-hero__subtitle'),
+          card: read('.ew-card:not(.scoped-card)'),
+          cardTitle: read('.ew-card:not(.scoped-card) .ew-card__title'),
+          scopedTitle: read('.scoped-card .ew-card__title'),
+          proseTitle: read('.scoped-prose h2'),
+          proseSubtitle: read('.scoped-prose h3'),
+          proseCopy: read('.scoped-prose p'),
+          divider: read('.scoped-prose hr'),
+          accent: read('.scoped-prose blockquote'),
+        };
+      });
+    for (const header of ['standard', 'centered', 'hide-on-scroll', 'flyout']) {
+      await page.goto(`${showcaseUrl}/testing/page-shell/${header}/`);
+      const defaults = await styles();
+      expect(defaults.hero).toMatchObject({ family: defaults.body.family, weight: '800' });
+      expect(defaults.cardTitle).toMatchObject({ family: defaults.body.family, weight: '600' });
+      expect(defaults.brand).toMatchObject({ family: defaults.body.family, weight: '700' });
+      expect(defaults.scopedTitle.family).toBe('monospace');
+      expect(defaults.proseTitle).toMatchObject({ family: 'monospace', weight: '700' });
+      expect(defaults.proseSubtitle.weight).toBe('600');
+      expect(defaults.card.top).toBe('1px');
+      expect(defaults.header.bottom).toBe('1px');
+
+      await page.addStyleTag({ content: '.scoped-prose .ew-prose__inner { font-family: cursive; }' });
+      expect((await styles()).proseTitle.family).toBe('cursive');
+      await page.addStyleTag({
+        content: ':root { --ew-font-heading: serif; --ew-font-heading-weight: 400; --ew-border-width: 3px; }',
+      });
+      const themed = await styles();
+      for (const title of [themed.hero, themed.cardTitle, themed.brand, themed.scopedTitle, themed.proseTitle]) {
+        expect(title).toMatchObject({ family: 'serif', weight: '400' });
+      }
+      expect(themed.copy.family).toBe(defaults.copy.family);
+      expect(themed.proseCopy.family).toBe('cursive');
+      expect(themed.header.bottom).toBe('3px');
+      expect(themed.card.top).toBe('3px');
+      expect(themed.divider.top).toBe('3px');
+
+      await page.addStyleTag({ content: '.scoped-prose h2 { font-family: fantasy; }' });
+      expect((await styles()).proseTitle.family).toBe('fantasy');
+
+      await page.addStyleTag({ content: ':root { --ew-border-width: 0; }' });
+      const borderless = await styles();
+      expect(borderless.card.top).toBe('0px');
+      expect(borderless.accent.left).toBe('3px');
+      await page.keyboard.press('Tab');
+      const skip = page.getByRole('link', { name: 'Zum Hauptinhalt springen' });
+      await expect(skip).toBeFocused();
+      expect(await skip.evaluate((link) => getComputedStyle(link).outlineWidth)).toBe('2px');
+    }
+  });

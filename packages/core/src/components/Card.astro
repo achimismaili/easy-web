@@ -35,7 +35,7 @@ const Tag = href ? 'a' : 'div';
     display: flex;
     flex-direction: column;
     background: var(--ew-surface);
-    border: 1px solid var(--ew-border);
+    border: var(--ew-border-width, 1px) solid var(--ew-border);
     border-radius: var(--ew-radius-lg);
     overflow: hidden;
   }
@@ -57,9 +57,9 @@ const Tag = href ? 'a' : 'div';
     padding: var(--ew-space-4);
   }
   .ew-card__title {
-    font-family: var(--ew-font-sans);
+    font-family: var(--ew-font-heading, var(--ew-font-sans));
     font-size: var(--ew-text-lg);
-    font-weight: 600;
+    font-weight: var(--ew-font-heading-weight, 600);
     color: var(--ew-on-surface);
     margin: 0;
     line-height: var(--ew-leading-tight);

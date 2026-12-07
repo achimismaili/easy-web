@@ -27,9 +27,9 @@ const { title, id, class: className } = Astro.props;
     margin: 0 auto;
   }
   .ew-section__title {
-    font-family: var(--ew-font-sans);
+    font-family: var(--ew-font-heading, var(--ew-font-sans));
     font-size: var(--ew-text-xl);
-    font-weight: 700;
+    font-weight: var(--ew-font-heading-weight, 700);
     color: var(--ew-on-surface);
     margin: 0 0 var(--ew-space-5);
     line-height: var(--ew-leading-tight);

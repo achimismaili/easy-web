@@ -44,9 +44,9 @@ const { heading, body, buttonLabel, buttonHref, variant = 'default', class: clas
     color: var(--ew-on-primary);
   }
   .ew-cta__heading {
-    font-family: var(--ew-font-sans);
+    font-family: var(--ew-font-heading, var(--ew-font-sans));
     font-size: var(--ew-text-3xl);
-    font-weight: 800;
+    font-weight: var(--ew-font-heading-weight, 800);
     line-height: var(--ew-leading-tight);
     margin: 0;
   }

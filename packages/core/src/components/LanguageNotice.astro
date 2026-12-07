@@ -18,7 +18,7 @@ const { message, class: className } = Astro.props;
 <style>
   .ew-language-notice {
     background: var(--ew-surface-muted);
-    border: 1px solid var(--ew-border);
+    border: var(--ew-border-width, 1px) solid var(--ew-border);
     border-radius: var(--ew-radius-md);
     padding: var(--ew-space-3) var(--ew-space-4);
     margin: 0 0 var(--ew-space-5);

@@ -33,6 +33,19 @@ describe('trait field sets', () => {
         expect(result.map((entry) => entry.name)).toEqual(['title', 'startDate', 'endDate', 'location']);
     });
 
+    it.each([
+        ['en', 'Changing the slug changes the page URL. Navigation and other links are maintained separately and are not updated automatically.'],
+        ['de', 'Eine Änderung des Slugs ändert die Seiten-URL. Navigation und andere Links werden separat gepflegt und nicht automatisch aktualisiert.'],
+    ] as const)('explains independent link maintenance in %s without changing slug validation', (locale, hint) => {
+        const [slug] = fieldsForTraits(['slug'], { uiLocale: locale });
+
+        expect(slug?.decap.hint).toBe(hint);
+        const pattern = new RegExp(slug!.decap.pattern![0]);
+        expect(pattern.test('example-page')).toBe(true);
+        expect(pattern.test('Example Page')).toBe(false);
+        expect(pattern.test('   ')).toBe(false);
+    });
+
     it('uses the ISO currency catalog for money fields', () => {
         // Given / When
         const result = fieldsForTraits(['money']);

@@ -98,6 +98,15 @@ const pnpmWorkspace = `allowBuilds:
   sharp: true
 `;
 
+const documentStyles = `<style is:global>
+  body {
+    margin: 0;
+    background: var(--ew-surface);
+    color: var(--ew-on-surface);
+    font-family: var(--ew-font-sans);
+  }
+</style>`;
+
 function baseLayout(options: ShellRecipeOptions, navigation: readonly NavItem[], configuration: ShellConfiguration): string {
     const locales = configuration.contentLocales;
     const header = { standard: 'Header', centered: 'HeaderCentered', 'hide-on-scroll': 'HeaderHideOnScroll', flyout: 'HeaderFlyout' }[options.headerVariant ?? 'standard'];
@@ -107,6 +116,7 @@ import PageShell from '@easy-web/core/components/PageShell.astro';
 import Header from '@easy-web/core/components/${header}.astro';
 import Footer from '@easy-web/core/components/Footer.astro';
 import SeoHead from '@easy-web/core/components/SeoHead.astro';
+import { noFlashScript } from '@easy-web/core/theme';
 import '@easy-web/core/styles/tokens.css';
 ${options.theme ? "import '../styles/site.css';" : ''}
 ${options.editablePages ? "import { readSiteSettings, siteBasePath } from '../lib/site';" : ''}
@@ -136,6 +146,7 @@ const languageHref = alternateHref
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline set:html={noFlashScript}></script>
     <SeoHead title={title} description={description} ogImage={image}
       pathname={Astro.url.pathname} locale={currentLang} siteName={siteName} alternates={alternates} />
   </head>
@@ -160,6 +171,7 @@ const languageHref = alternateHref
     </PageShell>
   </body>
 </html>
+${documentStyles}
 `;
     }
     return `---
@@ -167,6 +179,7 @@ import PageShell from '@easy-web/core/components/PageShell.astro';
 import Header from '@easy-web/core/components/${header}.astro';
 import Footer from '@easy-web/core/components/Footer.astro';
 import SeoHead from '@easy-web/core/components/SeoHead.astro';
+import { noFlashScript } from '@easy-web/core/theme';
 import '@easy-web/core/styles/tokens.css';
 ${options.theme ? "import '../styles/site.css';" : ''}
 ${options.editablePages ? "import { readSiteSettings, siteBasePath } from '../lib/site';" : ''}
@@ -187,6 +200,7 @@ const { siteName, navItems, legalLinks, skipLabel } = await readSiteSettings(cur
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline set:html={noFlashScript}></script>
     <SeoHead title={title} description={description} ogImage={image}
       pathname={Astro.url.pathname} locale={currentLang} siteName={siteName} />
   </head>
@@ -210,6 +224,7 @@ const { siteName, navItems, legalLinks, skipLabel } = await readSiteSettings(cur
     </PageShell>
   </body>
 </html>
+${documentStyles}
 `;
 }
 

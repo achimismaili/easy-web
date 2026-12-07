@@ -45,7 +45,7 @@ const { label = labels.toggleColorTheme } = Astro.props;
     width: 2.25rem;
     height: 2.25rem;
     background: transparent;
-    border: 1px solid var(--ew-border);
+    border: var(--ew-border-width, 1px) solid var(--ew-border);
     border-radius: var(--ew-radius-md);
     color: var(--ew-on-surface);
     cursor: pointer;

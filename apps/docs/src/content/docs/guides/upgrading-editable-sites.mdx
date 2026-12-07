@@ -25,6 +25,34 @@ supported content must remain compatible; adding an opt-in feature can require
 deliberate local composition. The CLI itself is pre-1.0 and remains create-only;
 updates to it affect future generation, not existing sites.
 
+## Document theme adoption
+
+Older generated layouts that only import tokens need a one-time, explicit
+document styling adoption; a dependency bump must not rewrite site-owned layout
+composition. Do not rerun CLI create. Keep existing imports and content in
+`src/layouts/Base.astro`, add
+`import { noFlashScript } from '@easy-web/core/theme'` to its frontmatter, insert
+`<script is:inline set:html={noFlashScript}></script>` in `<head>` before rendered
+content, and merge the following into its global body styles:
+
+```css
+body {
+  margin: 0;
+  background: var(--ew-surface);
+  color: var(--ew-on-surface);
+  font-family: var(--ew-font-sans);
+}
+```
+
+Keep the existing `@easy-web/core/styles/tokens.css` import and intentional local
+styles/margins. This exception is limited to missing document wiring: the small
+declarative layout choices remain site-owned, while theme initialization, token
+values, native `color-scheme` and component styles remain package-owned. Existing
+published shell runtime floors support these imports; no new runtime export is
+required. See [Theming](../../packages/theme-core/#document-styling-and-older-generated-layouts)
+for the complete layout example. Confirm saved light/dark preferences on reload,
+readable document colours and your local styling after adoption.
+
 ## Extend the authoritative schema and editor
 
 In `src/content/site.ts`, keep the collection loaders and use the extended schemas:
@@ -81,6 +109,13 @@ missing/undeclared fields and unsupported exported constraints throw errors.
 Markdown `body` is an explicit Astro render-pipeline field, not frontmatter.
 Labels, widgets, storage paths, backend settings and other editor choices remain
 adapter-owned.
+
+The shared Slug editor field explains that changing it changes the page URL, but
+navigation and other links must be maintained separately. Package-generated editor
+metadata receives this help through dependency updates; custom explicit fields
+can supply their own `hint`. No link checking, rewriting or automatic redirects
+are introduced. Navigation targets may intentionally include query strings, APIs
+or separately mounted applications.
 
 Boolean mappings use the existing `field.boolean` editor initialization
 (unchecked/default false unless configured) but derive requiredness from the

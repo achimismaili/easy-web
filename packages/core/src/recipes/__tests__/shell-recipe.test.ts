@@ -100,6 +100,20 @@ describe('shell recipe', () => {
         expect(shellRecipe.compatibleRuntimeRange).toBe('^1.5.0');
     });
 
+    it.each([undefined, ['de', 'en']])('initializes the document theme before rendering for locales %j', (contentLocales) => {
+        const layout = buildShellFiles({ defaultLocale: 'de' }, [], { contentLocales })
+            .find(({ path }) => path === 'src/layouts/Base.astro')!.content;
+
+        expect(layout).toContain("import { noFlashScript } from '@easy-web/core/theme';");
+        expect(layout.indexOf('<script is:inline set:html={noFlashScript}>')).toBeLessThan(layout.indexOf('<SeoHead'));
+        expect(layout).toContain(`body {
+    margin: 0;
+    background: var(--ew-surface);
+    color: var(--ew-on-surface);
+    font-family: var(--ew-font-sans);
+  }`);
+    });
+
     it('declares editable content and top-level page routes only when requested', async () => {
         const options = shellRecipe.optionsSchema.parse({ editablePages: true });
         const recipe = createShellRecipe(options);

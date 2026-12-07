@@ -41,6 +41,7 @@ export const tokens = {
   font: {
     sans: 'var(--ew-font-sans)',
     mono: 'var(--ew-font-mono)',
+    heading: 'var(--ew-font-heading, var(--ew-font-sans))',
   },
   text: {
     xs: 'var(--ew-text-xs)',
@@ -77,6 +78,9 @@ export const tokens = {
     lg: 'var(--ew-radius-lg)',
     xl: 'var(--ew-radius-xl)',
     full: 'var(--ew-radius-full)',
+  },
+  border: {
+    width: 'var(--ew-border-width, 1px)',
   },
   shadow: {
     xs: 'var(--ew-shadow-xs)',

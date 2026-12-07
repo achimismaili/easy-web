@@ -35,9 +35,9 @@ const { heading, body, email, buttonLabel, class: className } = Astro.props;
   }
 
   .ew-contact__heading {
-    font-family: var(--ew-font-sans);
+    font-family: var(--ew-font-heading, var(--ew-font-sans));
     font-size: var(--ew-text-3xl);
-    font-weight: 800;
+    font-weight: var(--ew-font-heading-weight, 800);
     line-height: var(--ew-leading-tight);
     color: var(--ew-on-surface);
     margin: 0;

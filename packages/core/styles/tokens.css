@@ -5,6 +5,7 @@
   --ew-primary: #2563eb;
   --ew-on-primary: #ffffff;
   --ew-border: #d1d5db;
+  --ew-border-width: 1px;
   --ew-muted: #6b7280;
   --ew-danger: #dc2626;
   --ew-on-danger: #ffffff;
@@ -138,6 +139,9 @@
   --ew-shadow-image-strong: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
+:where(:root) { color-scheme: light; }
+:where(:root[data-theme="dark"]) { color-scheme: dark; }
+
 [data-theme="dark"] {
   --ew-surface: #111827;
   --ew-on-surface: #f9fafb;
@@ -162,6 +166,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
+  :where(:root:not([data-theme="light"])) { color-scheme: dark; }
+
   :root:not([data-theme="light"]) {
     --ew-surface: #111827;
     --ew-on-surface: #f9fafb;

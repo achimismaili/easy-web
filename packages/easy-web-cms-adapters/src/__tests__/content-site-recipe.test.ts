@@ -84,6 +84,7 @@ describe('CMS content-site recipes', () => {
     for (const collection of config.collections) {
       if (!('folder' in collection)) throw new Error('Expected a localized folder collection');
       expect(collection.fields.map(({ name }) => name)).toEqual(['title', 'slug', 'locale', 'translationKey', 'body']);
+      expect(collection.fields.find(({ name }) => name === 'slug')?.hint).toContain('Navigation and other links are maintained separately');
     }
   });
 

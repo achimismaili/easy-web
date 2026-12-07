@@ -6,6 +6,10 @@ import HeaderHideOnScroll from '@easy-web/core/components/HeaderHideOnScroll.ast
 import HeaderFlyout from '@easy-web/core/components/HeaderFlyout.astro';
 import GalleryLightboxGrid from '@easy-web/core/components/GalleryLightboxGrid.astro';
 import Card from '@easy-web/core/components/Card.astro';
+import Hero from '@easy-web/core/components/Hero.astro';
+import Prose from '@easy-web/core/components/Prose.astro';
+import { buildShellFiles } from '@easy-web/core/recipes';
+import { noFlashScript } from '@easy-web/core/theme';
 import '@easy-web/core/styles/tokens.css';
 import { base } from '../../../lib/showcase';
 
@@ -18,6 +22,9 @@ export function getStaticPaths() {
   ];
 }
 const { component: HeaderComponent } = Astro.props;
+const layout = buildShellFiles({}).find(({ path }) => path === 'src/layouts/Base.astro')!;
+const documentCss = /<style is:global>([\s\S]*?)<\/style>/.exec(layout.content)?.[1];
+if (!documentCss) throw new Error('Generated shell is missing its document styling');
 ---
 
 <!doctype html>
@@ -25,20 +32,28 @@ const { component: HeaderComponent } = Astro.props;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline set:html={noFlashScript}></script>
+    <style is:inline set:html={documentCss}></style>
     <meta name="robots" content="noindex" />
     <title>PageShell keyboard fixture</title>
   </head>
   <body>
     <PageShell lang="de">
       <HeaderComponent slot="header" siteName="Example" navItems={[{ label: 'Galerie', href: '#gallery' }]} currentLang="de" pathname="/" locales={['de']} />
-      <h1>Galerie</h1>
+      <Hero title="Galerie" subtitle="Body copy" />
       <Card item={{ title: 'Bilder', href: '#gallery' }} headingLevel="h2" />
+      <section style="--ew-font-sans: monospace">
+        <Card item={{ title: 'Scoped card', description: 'Scoped copy' }} class="scoped-card" />
+        <Prose class="scoped-prose">
+          <h2>Prose heading</h2>
+          <h3>Prose subheading</h3>
+          <p>Prose copy</p>
+          <hr />
+          <blockquote>Accent remains visible</blockquote>
+        </Prose>
+      </section>
       <GalleryLightboxGrid lang="de" title="Galeriebilder" columns={3} gap="md" aspectRatio="square" items={[{ src: `${base}images/lake.jpg`, alt: 'See' }]} />
       <a id="gallery" href="#main-content">Zur Galerie</a>
     </PageShell>
   </body>
 </html>
-
-<style>
-  :global(body) { margin: 0; }
-</style>
