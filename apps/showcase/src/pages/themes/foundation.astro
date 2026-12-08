@@ -1,0 +1,82 @@
+---
+import Base from '../../layouts/Base.astro';
+import Hero from '@easy-web/core/components/Hero.astro';
+import Section from '@easy-web/core/components/Section.astro';
+import CardGrid from '@easy-web/core/components/CardGrid.astro';
+import Card from '@easy-web/core/components/Card.astro';
+import coast from '../../assets/coast.jpg';
+import dunes from '../../assets/dunes.jpg';
+import '../../styles/themes/foundation.css';
+import '../../styles/themes/foundation-site-overrides.css';
+
+const stories = [
+  {
+    title: 'A walk by the water',
+    description: 'A quiet route for a bright afternoon outdoors.',
+    image: { src: coast, alt: '' },
+  },
+  {
+    title: 'Across the dunes',
+    description: 'Open skies and an unhurried path through the sand.',
+    image: { src: dunes, alt: '' },
+  },
+];
+---
+
+<Base title="Theme foundation prototypes - easy-web" lang="en">
+  <header class="foundation-intro">
+    <h1 id="foundation-title">One story. Two visual worlds.</h1>
+    <p>
+      These are two focused theme prototypes, not a theme catalogue. Both render
+      the same sample content with the same shared components; only public tokens
+      and documented component hooks change.
+    </p>
+    <p>
+      The Beach example also applies a site-owned accent and image-shape override
+      after its theme defaults. The previews are visual specimens, so they are
+      intentionally inert.
+    </p>
+  </header>
+
+  <section class="foundation-comparison" id="theme-comparison" aria-labelledby="foundation-title">
+    <article class="theme-option">
+      <header class="theme-option__header">
+        <h2>Professional prototype</h2>
+        <p>Structured navy, crisp geometry, and a compact two-column story grid.</p>
+      </header>
+      <div class="theme-preview theme-preview--professional" data-theme-preview="professional" inert aria-hidden="true">
+        <Hero
+          title="Find your next quiet moment"
+          subtitle="Simple plans for a weekend outdoors."
+          ctaLabel="Explore the ideas"
+          ctaHref="#theme-comparison"
+        />
+        <Section title="Ideas for the weekend">
+          <CardGrid>
+            {stories.map((item) => <Card item={item} imageSizes="(min-width: 640px) 45vw, 100vw" />)}
+          </CardGrid>
+        </Section>
+      </div>
+    </article>
+
+    <article class="theme-option">
+      <header class="theme-option__header">
+        <h2>Beach prototype</h2>
+        <p>Sea-glass surfaces, softer shapes, and a site-owned teal accent override.</p>
+      </header>
+      <div class="theme-preview theme-preview--beach" data-theme-preview="beach" inert aria-hidden="true">
+        <Hero
+          title="Find your next quiet moment"
+          subtitle="Simple plans for a weekend outdoors."
+          ctaLabel="Explore the ideas"
+          ctaHref="#theme-comparison"
+        />
+        <Section title="Ideas for the weekend">
+          <CardGrid>
+            {stories.map((item) => <Card item={item} imageSizes="(min-width: 640px) 45vw, 100vw" />)}
+          </CardGrid>
+        </Section>
+      </div>
+    </article>
+  </section>
+</Base>

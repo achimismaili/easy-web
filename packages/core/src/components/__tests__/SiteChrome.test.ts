@@ -86,6 +86,29 @@ describe('header family', () => {
     expect(html).not.toContain(english.toggleNavigationMenu);
   });
 
+  it.each(headerVariants)('%s appends extra actions without replacing built-in controls', async (_name, component) => {
+    const html = await render(component, { ...headerProps, lang: 'de' }, {
+      'extra-actions': '<a class="site-extra-action" href="/account/">Account</a>',
+    });
+
+    expect(html).toContain('ew-theme-toggle');
+    expect(html).toContain('ew-lang-switch');
+    expect(html).toContain('<a class="site-extra-action" href="/account/">Account</a>');
+    expect(html.indexOf('class="site-extra-action"')).toBeGreaterThan(html.indexOf('class="ew-lang-switch"'));
+  });
+
+  it('keeps the existing actions slot replacement behavior alongside extra actions', async () => {
+    const html = await render(Header, headerProps, {
+      actions: '<a class="site-actions" href="/account/">Custom actions</a>',
+      'extra-actions': '<a class="site-extra-action" href="/contact/">Contact</a>',
+    });
+
+    expect(html).toContain('class="site-actions"');
+    expect(html).toContain('class="site-extra-action"');
+    expect(html).not.toContain('ew-theme-toggle');
+    expect(html).not.toContain('ew-lang-switch');
+  });
+
   it('lets labels override a key and menuLabel override the menu label', async () => {
     const html = await render(Header, {
       ...headerProps,

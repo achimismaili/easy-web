@@ -46,6 +46,84 @@ import type { Event, Linkable } from '@easy-web/core/contracts';
 ---
 ```
 
+## Styling and theme customization
+
+Core components read the `--ew-*` tokens. Keep the token stylesheet import in
+the site layout, then declare site-owned values in the site's stylesheet; a
+later, equally scoped site rule can override a theme's defaults without
+replacing component markup or selectors. When a theme changes `--ew-primary`,
+set `--ew-link: var(--ew-primary)` in that same scope as well.
+
+Two additive component hooks support layout variations demonstrated by the
+Professional and Beach prototypes in the showcase:
+
+| Hook | Component | Default behavior |
+| :--- | :--- | :--- |
+| `--ew-card-grid-columns` | `CardGrid` | One column, two at 640px, three at 1024px. An override replaces the track list at every breakpoint; use site-owned media queries when the theme needs different responsive values. |
+| `--ew-card-image-aspect-ratio` | `Card` | `16 / 9` |
+
+For example, a site can apply the public hooks to a theme wrapper and then
+override one value in its own stylesheet:
+
+```css
+.theme-beach {
+  --ew-primary: #a83b26;
+  --ew-link: var(--ew-primary);
+  --ew-card-image-aspect-ratio: 4 / 3;
+}
+
+/* The site owns this brand decision; no component selector is needed. */
+.theme-beach {
+  --ew-primary: #0f7180;
+  --ew-link: var(--ew-primary);
+}
+
+@media (min-width: 640px) {
+  .theme-beach {
+    --ew-card-grid-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+}
+```
+
+These are CSS-only hooks: they add no runtime, props, dependencies or migration
+step, and leave the existing component output and default appearance intact.
+They do not define a theme catalogue, provide arbitrary layout controls or
+rewrite site-owned CSS. For an existing site, adopt deliberately by preserving
+its content, layout, CMS and deployment files; review only the package/lockfile
+update and the explicit stylesheet changes, then run that site's checks. Do not
+rerun the create-only CLI or expect dependency updates to rewrite a site.
+
+## Composing a site-owned preset
+
+Core intentionally has no preset registry, runtime theme selector, or automatic
+header/footer pairing. A composed preset is site-owned composition: the site
+imports a visual stylesheet, chooses a concrete layout and shared chrome
+components, and supplies its own navigation, content, logo, legal links and
+local overrides. The showcase's `composed-coastal` page demonstrates one
+supported combination: `PageShell`, `Header`, `Footer`, `Hero`,
+`Section`, `CardGrid` and `Card`. It is not a promise that every header, footer,
+theme and layout combination works without site review; this core version has
+one `Footer` component and only the standard `Header` pairing is demonstrated.
+Other header variants remain explicit site choices and should be validated in
+the target layout before adoption.
+
+All four header variants keep their built-in dark/light toggle and conditional
+language switch when no `actions` slot is supplied. The additive
+`extra-actions` slot appends site-owned actions after those controls. The older
+`actions` slot still replaces the built-ins; use it only when the site intends
+to provide all replacement controls itself. Authentication is not part of a
+preset: provide an auth action through `extra-actions` only when the site has
+installed and configured its own auth integration. The preset does not create
+an auth backend or infer auth state.
+
+Opt in from a site layout by selecting the components and stylesheet
+deliberately. Keep site content and configuration outside the preset. A later
+site-owned stylesheet can override preset custom properties at the same or
+higher specificity; page-local styles that use literal colors, fixed layouts or
+component selectors are not automatically themed and may need explicit manual
+changes. With no opt-in stylesheet or composition change, existing layouts and
+component defaults remain unchanged.
+
 ## Localized URLs and crawl policy
 
 `easyWebSeo()` composes the sitemap integration and injects `robots.txt`; a site's
@@ -413,7 +491,7 @@ overrides must preserve this order so keyboard focus is not obscured.
 | `skipLabel` | `string` | `labels.skipToMainContent` |
 | `class` | `string` | |
 
-**`Header`**, **`HeaderCentered`**, **`HeaderHideOnScroll`**, **`HeaderFlyout`** (L): four header variants with a responsive menu. A named `actions` slot replaces the default theme toggle and language switch.
+**`Header`**, **`HeaderCentered`**, **`HeaderHideOnScroll`**, **`HeaderFlyout`** (L): four header variants with a responsive menu. The `extra-actions` slot appends site-owned controls after the default theme toggle and language switch. The existing named `actions` slot replaces those built-ins.
 
 | Prop | Type | Required |
 | :--- | :--- | :--- |

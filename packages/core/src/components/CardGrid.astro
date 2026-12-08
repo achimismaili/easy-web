@@ -18,17 +18,17 @@ const { class: className } = Astro.props;
 <style>
   .ew-card-grid {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: var(--ew-card-grid-columns, 1fr);
     gap: var(--ew-space-5);
   }
   @media (min-width: 640px) {
     .ew-card-grid {
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: var(--ew-card-grid-columns, repeat(2, 1fr));
     }
   }
   @media (min-width: 1024px) {
     .ew-card-grid {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: var(--ew-card-grid-columns, repeat(3, 1fr));
     }
   }
 </style>

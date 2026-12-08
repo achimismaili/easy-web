@@ -11,9 +11,10 @@ interface Props {
   title: string;
   description?: string;
   lang?: string;
+  bodyClass?: string;
 }
 
-const { title, description, lang = 'en' } = Astro.props;
+const { title, description, lang = 'en', bodyClass } = Astro.props;
 
 const currentLang = lang;
 const pathname = Astro.url.pathname;
@@ -73,7 +74,7 @@ const legalLinks: Array<{ label: string; href: string }> = [];
     {description && <meta name="description" content={description} />}
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
   </head>
-  <body>
+  <body class={bodyClass}>
     {/* lang localizes the built-in strings: skip link, navigation, theme toggle, language switch. */}
     <PageShell lang={lang}>
       <Header
@@ -85,7 +86,9 @@ const legalLinks: Array<{ label: string; href: string }> = [];
         pathname={pathname}
         brandHref={brandHref}
         alternateHref={alternateHref}
-      />
+      >
+        <slot name="header-extra-actions" slot="extra-actions" />
+      </Header>
       <slot />
       <Footer slot="footer" lang={lang} siteName="easy-web" legalLinks={legalLinks} />
     </PageShell>

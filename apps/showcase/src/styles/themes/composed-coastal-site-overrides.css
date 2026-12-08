@@ -1,0 +1,18 @@
+body.composed-coastal {
+  --ew-primary: #0f7180;
+  --ew-on-primary: #ffffff;
+  --ew-link: var(--ew-primary);
+  --ew-card-image-aspect-ratio: 1 / 1;
+}
+
+[data-theme='dark'] body.composed-coastal {
+  --ew-primary: #73d5d9;
+  --ew-on-primary: #06383c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) body.composed-coastal {
+    --ew-primary: #73d5d9;
+    --ew-on-primary: #06383c;
+  }
+}

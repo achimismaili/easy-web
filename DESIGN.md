@@ -23,7 +23,7 @@ A quiet, unbranded canvas for content-first sites. A page is a white or near-bla
 
 The signature is hairline structure with one swappable brand colour. Every surface is `--ew-surface` or `--ew-surface-muted`. Structure is a 1px `--ew-border` line. Every brand decision, meaning the call-to-action fill, the link, the focus ring and the link-card hover edge, collapses into `--ew-primary` and its pair `--ew-on-primary`.
 
-The showcase is the reference consumer: it overrides the primary to violet and four theme pages swap palette and font. The docs site keeps Starlight's own look and shows easy-web only as framed, non-interactive specimens.
+The showcase is the reference consumer: it overrides the primary to violet and has four illustrative palette pages. Its `/themes/foundation/` route compares two bounded Professional and Beach prototypes on identical synthetic content; it is not a theme catalogue or preset API. The docs site keeps Starlight's own look and shows easy-web only as framed, non-interactive specimens.
 
 ## 2. Color
 
@@ -78,6 +78,7 @@ Light values are declared in `:root`. Dark values apply under `[data-theme="dark
 ### Rules
 
 - Brand a site by overriding `--ew-primary` and `--ew-on-primary`, plus `--ew-surface` and `--ew-on-surface` when the whole page is tinted, and optionally `--ew-font-sans`. Never restyle a component.
+- Theme or site CSS can scope `--ew-*` values to a page wrapper; a site-owned declaration later in the cascade takes precedence over that theme's defaults. Component-specific hooks are documented with their owning component below, not in the global token object.
 - If the brand primary misses 4.5:1 on `--ew-surface`, override `--ew-link`, not the link styling. The default token file says the same in its comments.
 - Never introduce a colour that is not in these tables. Extend the tables first.
 - The accent is decorative only. On a light surface it measures 2.15:1, so it never carries text, an icon, or a required component boundary.
@@ -91,6 +92,12 @@ All four header variants support both hooks. The action width controls desktop
 and mobile separators, not the header boundary or focus outlines. These hooks
 are resolved at their use sites, not initialized globally, so scoped overrides
 remain independent.
+
+The four header variants also preserve their built-in theme/language controls
+when site-owned actions use the additive `extra-actions` slot. The existing
+`actions` slot continues to replace those controls. The showcase's composed
+coastal preset is an opt-in site composition, not a core preset registry or an
+automatic pairing contract.
 
 ### Light and dark
 
@@ -209,6 +216,7 @@ Documented by family. Every component is shared in code and imported from `@easy
 - **Spacing:** body padding `--ew-space-4`; description offset `--ew-space-2`; grid gap `--ew-space-5`.
 - **States:** a link card changes its border to `--ew-primary` on hover (finding F4). Keyboard focus relies on the browser's default ring (finding F6).
 - **Layout:** `CardGrid` is a CSS grid, 1, 2 then 3 columns. Cards are flex columns with `overflow: hidden`, so the image takes the card's outer corner radius.
+- **Theme hooks:** `--ew-card-grid-columns` overrides the grid track list at each existing breakpoint; unset, the responsive 1/2/3-column defaults are unchanged. Sites that need different values by viewport can set the hook in their own media queries. `--ew-card-image-aspect-ratio` overrides `Card` image shape; unset, it remains `16 / 9`. Scope both hooks on a site or theme wrapper rather than selecting component implementation classes.
 
 ### Notices: `DraftBanner`, `LanguageNotice`, `NotFound`
 

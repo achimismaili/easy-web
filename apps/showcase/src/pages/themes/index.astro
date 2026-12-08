@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 
 import Hero from '@easy-web/core/components/Hero.astro';
 import Section from '@easy-web/core/components/Section.astro';
+import CtaSection from '@easy-web/core/components/CtaSection.astro';
 import CardGrid from '@easy-web/core/components/CardGrid.astro';
 import Card from '@easy-web/core/components/Card.astro';
 ---
@@ -45,4 +46,20 @@ import Card from '@easy-web/core/components/Card.astro';
       />
     </CardGrid>
   </Section>
+
+  <CtaSection
+    heading="Theme foundation prototype"
+    body="Compare two focused presentations on the same content, including documented component hooks and a site-owned override."
+    buttonLabel="Compare prototypes"
+    buttonHref={`${import.meta.env.BASE_URL}themes/foundation/`}
+    variant="muted"
+  />
+
+  <CtaSection
+    heading="Composed preset prototype"
+    body="See one opt-in composition combining a visual style, layout, shared header and footer, plus a site-owned action."
+    buttonLabel="View composed preset"
+    buttonHref={`${import.meta.env.BASE_URL}themes/composed/`}
+    variant="muted"
+  />
 </Base>

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import type { ImageMetadata } from 'astro';
@@ -37,6 +38,12 @@ const imgTag = (html: string) => html.match(/<img\b[^>]*>/)?.[0] ?? '';
 const scopeOf = (tag: string) => tag.match(/data-astro-cid-[a-z0-9]+/)?.[0];
 
 describe('<Card item>', () => {
+  it('exposes the image aspect-ratio hook without changing its default', () => {
+    const source = readFileSync(new URL('../Card.astro', import.meta.url), 'utf8');
+
+    expect(source).toMatch(/aspect-ratio:\s*var\(--ew-card-image-aspect-ratio,\s*16\s*\/\s*9\)/);
+  });
+
   it.each(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const)('renders a typed %s title on both prop paths', async (headingLevel) => {
     const variants: CardProps[] = [
       { item: { title: 'Gallery', href: '/gallery/' }, headingLevel },
@@ -195,6 +202,14 @@ describe('<BlogPostCard item>', () => {
 });
 
 describe('<CardGrid class>', () => {
+  it('exposes a responsive columns hook with the existing default at every breakpoint', () => {
+    const source = readFileSync(new URL('../CardGrid.astro', import.meta.url), 'utf8');
+
+    expect(source).toMatch(/grid-template-columns:\s*var\(--ew-card-grid-columns,\s*1fr\)/);
+    expect(source).toMatch(/grid-template-columns:\s*var\(--ew-card-grid-columns,\s*repeat\(2,\s*1fr\)\)/);
+    expect(source).toMatch(/grid-template-columns:\s*var\(--ew-card-grid-columns,\s*repeat\(3,\s*1fr\)\)/);
+  });
+
   it('adds the class to the grid root', async () => {
     const html = await render(CardGrid, { class: 'news-grid' }, { default: '<div class="child">One</div>' });
 
