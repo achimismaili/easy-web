@@ -1,5 +1,13 @@
 # @itci/easy-web-content-blocks
 
+## 1.18.1
+
+### Patch Changes
+
+- 76ab26f: Add backward-compatible card layout hooks and an additive extra-actions slot to the shared header variants and their compatibility wrappers, and fix centered-header mobile navigation keyboard focus order.
+- Updated dependencies [76ab26f]
+  - @easy-web/core@1.18.1
+
 ## 1.18.0
 
 ### Patch Changes

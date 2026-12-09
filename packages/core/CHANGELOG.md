@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.18.1
+
+### Patch Changes
+
+- 76ab26f: Add backward-compatible card layout hooks and an additive extra-actions slot to the shared header variants and their compatibility wrappers, and fix centered-header mobile navigation keyboard focus order.
+
 ## 1.18.0
 
 ### Minor Changes
