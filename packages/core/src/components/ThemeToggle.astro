@@ -73,11 +73,11 @@ const { label = labels.toggleColorTheme } = Astro.props;
 </style>
 
 <script>
-  import { applyTheme, getPreferredTheme } from '../theme/index.js';
+  import { applyTheme, getActiveTheme } from '../theme/helper.js';
 
   const btn = document.querySelector('.ew-theme-toggle') as HTMLButtonElement | null;
   btn?.addEventListener('click', () => {
-    const current = getPreferredTheme();
+    const current = getActiveTheme();
     const next = current === 'dark' ? 'light' : 'dark';
     applyTheme(next);
   });

@@ -519,7 +519,8 @@ when selecting another header variant.
 | `currentYear` | `number` | no |
 | `columns` | `{ title?: string; links: Link[] }[]` | no |
 
-**`ThemeToggle`** (L): `label` (defaults to `labels.toggleColorTheme`).
+**`ThemeToggle`** (L): `label` (defaults to `labels.toggleColorTheme`). With
+no saved preference, its first click toggles from the current OS-resolved theme.
 
 **`LanguageSwitch`** (L): `currentLang` and `pathname` (required), `defaultLocale` (default `de`), `alternateHref`, `ariaLabel`, and `alternates: { lang, href, label? }[]` for one link per language.
 
@@ -581,6 +582,12 @@ Both cards crop images to a responsive 16:9 frame with `object-fit: cover`, rega
 | `GalleryHeroSlider` | `slides`, `title`, slider options |
 
 Items are `GalleryItem` (an `Image` plus optional `caption`, `title`, `subtitle`, `description`, `href`, `cta`, `imagePosition`) or a bare path string, which renders without alt text. The option props per kind are the fields of `gallerySchema` in `@easy-web/core/schemas/galleries`.
+
+The hero slider exposes only its active slide to keyboard and assistive
+technology. Its arrow and dot controls appear after the controller initializes;
+without JavaScript, the first slide remains visible without inactive controls.
+Arrow keys move between slides, and focus follows the new slide if a transition
+would otherwise hide the focused content.
 
 ### SEO and errors
 

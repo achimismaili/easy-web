@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { noFlashScript, getPreferredTheme } from '../helper.js';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { noFlashScript, getActiveTheme, getPreferredTheme } from '../helper.js';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('noFlashScript', () => {
   it('is a non-empty string', () => {
@@ -22,4 +26,21 @@ describe('getPreferredTheme', () => {
     const result = getPreferredTheme();
     expect(result).toBe('system');
   });
+});
+
+describe('getActiveTheme', () => {
+  it.each([
+    { stored: null, systemDark: true, expected: 'dark' },
+    { stored: null, systemDark: false, expected: 'light' },
+    { stored: 'light', systemDark: true, expected: 'light' },
+    { stored: 'dark', systemDark: false, expected: 'dark' },
+  ] as const)(
+    'resolves stored=$stored with systemDark=$systemDark to $expected',
+    ({ stored, systemDark, expected }) => {
+      vi.stubGlobal('window', { matchMedia: () => ({ matches: systemDark }) });
+      vi.stubGlobal('localStorage', { getItem: () => stored });
+
+      expect(getActiveTheme()).toBe(expected);
+    },
+  );
 });
