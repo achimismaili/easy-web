@@ -1,5 +1,14 @@
 # @easy-web/cli
 
+## 0.7.4
+
+### Patch Changes
+
+- Updated dependencies [4eb4b46]
+  - @easy-web/core@1.18.2
+  - @easy-web/auth@1.18.2
+  - @easy-web/cms-adapters@1.18.2
+
 ## 0.7.3
 
 ### Patch Changes
