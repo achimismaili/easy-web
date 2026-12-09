@@ -15,5 +15,5 @@ type Props = ComponentProps<typeof HeaderCentered>;
 const props = Astro.props;
 ---
 {Astro.slots.has('actions')
-  ? <HeaderCentered {...props}><Fragment slot="actions"><slot name="actions" /></Fragment></HeaderCentered>
-  : <HeaderCentered {...props} />}
+  ? <HeaderCentered {...props}><Fragment slot="actions"><slot name="actions" /></Fragment><Fragment slot="extra-actions"><slot name="extra-actions" /></Fragment></HeaderCentered>
+  : <HeaderCentered {...props}><Fragment slot="extra-actions"><slot name="extra-actions" /></Fragment></HeaderCentered>}
