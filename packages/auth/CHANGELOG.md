@@ -1,5 +1,12 @@
 # @itci/easy-web-auth
 
+## 1.18.1
+
+### Patch Changes
+
+- Updated dependencies [76ab26f]
+  - @easy-web/core@1.18.1
+
 ## 1.18.0
 
 ### Patch Changes
