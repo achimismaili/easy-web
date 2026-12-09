@@ -1,0 +1,19 @@
+/* This is a separate, later site stylesheet in the adoption example. */
+.theme-preview[data-theme-preview='beach'] {
+  --ew-primary: #0f7180;
+  --ew-on-primary: #ffffff;
+  --ew-link: var(--ew-primary);
+  --ew-card-image-aspect-ratio: 1 / 1;
+}
+
+[data-theme='dark'] .theme-preview[data-theme-preview='beach'] {
+  --ew-primary: #73d5d9;
+  --ew-on-primary: #06383c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .theme-preview[data-theme-preview='beach'] {
+    --ew-primary: #73d5d9;
+    --ew-on-primary: #06383c;
+  }
+}

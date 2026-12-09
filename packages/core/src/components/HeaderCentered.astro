@@ -20,6 +20,25 @@ const rightItems = navItems.slice(mid);
 
 <header class="ew-header-centered" data-testid="header-centered">
   <div class="ew-header-centered__inner">
+    <button
+      type="button"
+      class="ew-header-centered__menu-btn"
+      aria-label={menuLabel}
+      aria-expanded="false"
+      aria-controls={navId}
+      data-testid="mobile-menu-toggle"
+    >
+      <svg class="ew-header-centered__menu-icon ew-header-centered__menu-icon--open" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+      <svg class="ew-header-centered__menu-icon ew-header-centered__menu-icon--close" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+
     <nav id={navId} class="ew-header-centered__nav" aria-label={labels.mainNavigation}>
       <ul class="ew-header-centered__links ew-header-centered__links--left">
         {leftItems.map((item) => (
@@ -50,28 +69,11 @@ const rightItems = navItems.slice(mid);
             <ThemeToggle lang={lang} labels={labelOverrides} />
             {showLanguageSwitch && <LanguageSwitch currentLang={currentLang} pathname={pathname} alternateHref={alternateHref} lang={lang} labels={labelOverrides} />}
           </slot>
+          <slot name="extra-actions" />
         </div>
       </div>
     </nav>
 
-    <button
-      type="button"
-      class="ew-header-centered__menu-btn"
-      aria-label={menuLabel}
-      aria-expanded="false"
-      aria-controls={navId}
-      data-testid="mobile-menu-toggle"
-    >
-      <svg class="ew-header-centered__menu-icon ew-header-centered__menu-icon--open" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <line x1="3" y1="6" x2="21" y2="6"></line>
-        <line x1="3" y1="12" x2="21" y2="12"></line>
-        <line x1="3" y1="18" x2="21" y2="18"></line>
-      </svg>
-      <svg class="ew-header-centered__menu-icon ew-header-centered__menu-icon--close" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-    </button>
   </div>
 </header>
 

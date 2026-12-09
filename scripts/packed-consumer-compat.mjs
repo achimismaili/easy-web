@@ -140,6 +140,7 @@ async function assertPackages(testCase, consumer, archives) {
 async function assertOutput(testCase, consumer) {
   const html = await readFile(join(consumer, 'dist', 'index.html'), 'utf8');
   const admin = await readFile(join(consumer, 'dist', 'admin', 'index.html'), 'utf8');
+  const headers = await readFile(join(consumer, 'dist', 'headers', 'index.html'), 'utf8');
   const robots = await readFile(join(consumer, 'dist', 'robots.txt'), 'utf8');
   if (!html.includes('data-page="index"') || !html.includes('Compat fixture')) {
     throw new CompatibilityError(testCase, 'representative HTML was not rendered');
@@ -147,6 +148,9 @@ async function assertOutput(testCase, consumer) {
   if (!robots.includes('Disallow: /')) throw new CompatibilityError(testCase, 'robots.txt does not enforce noIndex');
   if (!admin.includes('id="nc-root"') || !admin.includes('You can change this editor notice') || !admin.includes('href="/version"')) {
     throw new CompatibilityError(testCase, 'AdminPage did not render its notice and safe footer links from packed helpers');
+  }
+  for (const action of ['Custom action', 'Standard extra action', 'Centered extra action', 'Flyout extra action', 'Hide extra action']) {
+    if (!headers.includes(action)) throw new CompatibilityError(testCase, `packed header wrapper did not render ${action}`);
   }
 }
 

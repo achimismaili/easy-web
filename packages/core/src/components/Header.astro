@@ -59,6 +59,7 @@ const logoImage = !logo ? undefined : typeof logo === 'string' ? { src: logo, al
           <ThemeToggle lang={lang} labels={labelOverrides} />
           {showLanguageSwitch && <LanguageSwitch currentLang={currentLang} pathname={pathname} alternateHref={alternateHref} lang={lang} labels={labelOverrides} />}
         </slot>
+        <slot name="extra-actions" />
       </div>
     </nav>
   </div>

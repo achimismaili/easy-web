@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Header from '@easy-web/content-blocks/components/Header';
 import HeaderCentered from '@easy-web/content-blocks/components/HeaderCentered';
 import HeaderFlyout from '@easy-web/content-blocks/components/HeaderFlyout';
 import HeaderHideOnScroll from '@easy-web/content-blocks/components/HeaderHideOnScroll';
@@ -10,7 +11,17 @@ const navItems = [
 ];
 ---
 <Base title="Headers" pageId="headers">
-  <HeaderCentered siteName="Centered" navItems={navItems} currentLang="de" pathname="/headers/" locales={['de']} navId="centered-nav" />
-  <HeaderFlyout siteName="Flyout" navItems={navItems} currentLang="de" pathname="/headers/" locales={['de']} navId="flyout-nav" />
-  <HeaderHideOnScroll siteName="Hide" navItems={navItems} currentLang="de" pathname="/headers/" locales={['de']} navId="hide-nav" />
+  <Header siteName="Standard" navItems={navItems} currentLang="de" pathname="/headers/" navId="standard-nav">
+    <a slot="actions" href="/custom/">Custom action</a>
+    <a slot="extra-actions" href="/extra/standard/">Standard extra action</a>
+  </Header>
+  <HeaderCentered siteName="Centered" navItems={navItems} currentLang="de" pathname="/headers/" locales={['de']} navId="centered-nav">
+    <a slot="extra-actions" href="/extra/centered/">Centered extra action</a>
+  </HeaderCentered>
+  <HeaderFlyout siteName="Flyout" navItems={navItems} currentLang="de" pathname="/headers/" locales={['de']} navId="flyout-nav">
+    <a slot="extra-actions" href="/extra/flyout/">Flyout extra action</a>
+  </HeaderFlyout>
+  <HeaderHideOnScroll siteName="Hide" navItems={navItems} currentLang="de" pathname="/headers/" locales={['de']} navId="hide-nav">
+    <a slot="extra-actions" href="/extra/hide/">Hide extra action</a>
+  </HeaderHideOnScroll>
 </Base>

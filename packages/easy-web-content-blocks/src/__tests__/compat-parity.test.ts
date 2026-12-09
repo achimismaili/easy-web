@@ -66,4 +66,32 @@ describe('content-blocks compatibility wrappers', () => {
       expect(`"${viaWrapper}"`).toBe(baselineSnapshots[`legacy rendering baseline > ${name} 1`]);
     },
   );
+
+  it.each(['Header', 'HeaderCentered', 'HeaderHideOnScroll', 'HeaderFlyout'])(
+    '%s preserves default and custom actions when forwarding extra actions',
+    async (name) => {
+      const wrapper = wrappers.get(name);
+      const fixture = legacyFixtures.find((item) => item.name === `${name} without actions slot`);
+      if (!wrapper || !fixture) throw new Error(`no header fixture for ${name}`);
+
+      for (const slots of [
+        undefined,
+        { 'extra-actions': '<a href="/extra/">Extra action</a>' },
+        { actions: '<a href="/custom/">Custom action</a>', 'extra-actions': '<a href="/extra/">Extra action</a>' },
+      ]) {
+        const caseFixture = { ...fixture, slots };
+        const viaWrapper = await render(wrapper, caseFixture);
+        expect(viaWrapper).toBe(await render(fixture.component, caseFixture));
+        if (slots?.actions) {
+          expect(viaWrapper).toContain('Custom action');
+          expect(viaWrapper).not.toContain('ew-theme-toggle');
+          expect(viaWrapper).not.toContain('ew-lang-switch');
+        } else {
+          expect(viaWrapper).toContain('ew-theme-toggle');
+          expect(viaWrapper).toContain('ew-lang-switch');
+        }
+        if (slots?.['extra-actions']) expect(viaWrapper).toContain('Extra action');
+      }
+    },
+  );
 });

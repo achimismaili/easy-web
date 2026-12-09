@@ -27,6 +27,24 @@ test('header brand and action-divider hooks preserve defaults and independent bo
   }
 });
 
+test('centered header sends keyboard focus into the opened mobile navigation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${showcaseUrl}/testing/page-shell/centered/`);
+
+  const skip = page.getByRole('link', { name: 'Zum Hauptinhalt springen' });
+  const menu = page.getByRole('button', { name: 'Toggle navigation menu' });
+  const navLink = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Galerie' });
+
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(menu).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Tab');
+  await expect(navLink).toBeFocused();
+});
+
 for (const header of ['standard', 'centered', 'hide-on-scroll', 'flyout']) {
   for (const width of [375, 1280]) {
     test(`${header} keeps the keyboard skip link above the header at ${width}px`, async ({ page }) => {

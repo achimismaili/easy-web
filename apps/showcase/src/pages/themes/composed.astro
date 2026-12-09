@@ -1,0 +1,49 @@
+---
+import Base from '../../layouts/Base.astro';
+import Hero from '@easy-web/core/components/Hero.astro';
+import Section from '@easy-web/core/components/Section.astro';
+import CardGrid from '@easy-web/core/components/CardGrid.astro';
+import Card from '@easy-web/core/components/Card.astro';
+import coast from '../../assets/coast.jpg';
+import dunes from '../../assets/dunes.jpg';
+import '../../styles/themes/composed-coastal.css';
+import '../../styles/themes/composed-coastal-site-overrides.css';
+
+const stories = [
+  {
+    title: 'A walk by the water',
+    description: 'A quiet route for a bright afternoon outdoors.',
+    image: { src: coast, alt: '' },
+  },
+  {
+    title: 'Across the dunes',
+    description: 'Open skies and an unhurried path through the sand.',
+    image: { src: dunes, alt: '' },
+  },
+];
+---
+
+<Base
+  title="Composed coastal preset - easy-web"
+  lang="en"
+  bodyClass="composed-coastal"
+>
+  <a slot="header-extra-actions" class="composed-coastal__action" href={`${import.meta.env.BASE_URL}guide/`}>
+    Read the guide
+  </a>
+
+  <div class="composed-coastal__content">
+    <Hero
+      title="Make room for the slow road"
+      subtitle="A visual style, a considered layout, and shared site chrome—composed explicitly by the site."
+      ctaLabel="Explore the shoreline"
+      ctaHref="#coastal-stories"
+    />
+
+    <Section title="A few good stops" id="coastal-stories">
+      <CardGrid>
+        {stories.map((item) => <Card item={item} imageSizes="(min-width: 640px) 30vw, 100vw" />)}
+      </CardGrid>
+    </Section>
+  </div>
+</Base>
