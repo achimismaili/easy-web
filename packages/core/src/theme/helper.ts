@@ -20,6 +20,13 @@ export function getPreferredTheme(): Theme {
   return 'system'
 }
 
+export function getActiveTheme(): Exclude<Theme, 'system'> {
+  const preferred = getPreferredTheme()
+  if (preferred !== 'system') return preferred
+  if (typeof window === 'undefined') return 'light'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 export function subscribeToSystem(cb: (isDark: boolean) => void): () => void {
   if (typeof window === 'undefined') return () => {}
   const mq = window.matchMedia('(prefers-color-scheme: dark)')

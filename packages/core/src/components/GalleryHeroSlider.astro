@@ -112,19 +112,27 @@ const sliderClass = `ew-hero-slider ew-hero-slider--height-${height}`;
     const dots = Array.from(slider.querySelectorAll<HTMLElement>('.ew-hero-slider__dot'));
     if (slides.length <= 1) return;
 
-    let current = 0;
+    let current = slides.findIndex(slide => slide.dataset.active === 'true');
+    if (current < 0) current = 0;
     let timer: ReturnType<typeof setInterval> | null = null;
     const intervalMs = Number(slider.dataset.interval) || 5000;
     const autoplay = slider.dataset.autoplay === 'true';
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let hovered = false;
+    let focused = slider.contains(document.activeElement);
 
     const go = (idx: number) => {
       const next = ((idx % slides.length) + slides.length) % slides.length;
       if (next === current) return;
-      slides[current].dataset.active = 'false';
-      slides[current].setAttribute('aria-hidden', 'true');
-      slides[next].dataset.active = 'true';
-      slides[next].setAttribute('aria-hidden', 'false');
+      const currentSlide = slides[current];
+      const nextSlide = slides[next];
+      if (!currentSlide || !nextSlide) return;
+      const moveFocus = currentSlide.contains(document.activeElement);
+
+      currentSlide.dataset.active = 'false';
+      currentSlide.setAttribute('aria-hidden', 'true');
+      nextSlide.dataset.active = 'true';
+      nextSlide.setAttribute('aria-hidden', 'false');
       if (dots[current]) {
         dots[current].dataset.active = 'false';
         dots[current].setAttribute('aria-selected', 'false');
@@ -134,6 +142,12 @@ const sliderClass = `ew-hero-slider ew-hero-slider--height-${height}`;
         dots[next].setAttribute('aria-selected', 'true');
       }
       current = next;
+      if (moveFocus) {
+        const target = nextSlide.querySelector<HTMLElement>(
+          'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        );
+        (target ?? slider).focus();
+      }
     };
 
     const stop = () => {
@@ -144,10 +158,21 @@ const sliderClass = `ew-hero-slider ew-hero-slider--height-${height}`;
     };
     const start = () => {
       stop();
-      if (autoplay && !reduced) {
+      if (autoplay && !reduced && !hovered && !focused) {
         timer = setInterval(() => go(current + 1), intervalMs);
       }
     };
+
+    slides.forEach((slide, i) => {
+      const active = i === current;
+      slide.dataset.active = String(active);
+      slide.setAttribute('aria-hidden', String(!active));
+    });
+    dots.forEach((dot, i) => {
+      const active = i === current;
+      dot.dataset.active = String(active);
+      dot.setAttribute('aria-selected', String(active));
+    });
 
     slider.querySelector<HTMLElement>('.ew-hero-slider__arrow--prev')
       ?.addEventListener('click', () => { go(current - 1); start(); });
@@ -157,10 +182,10 @@ const sliderClass = `ew-hero-slider ew-hero-slider--height-${height}`;
       dot.addEventListener('click', () => { go(i); start(); });
     });
 
-    slider.addEventListener('mouseenter', stop);
-    slider.addEventListener('mouseleave', start);
-    slider.addEventListener('focusin', stop);
-    slider.addEventListener('focusout', start);
+    slider.addEventListener('mouseenter', () => { hovered = true; stop(); });
+    slider.addEventListener('mouseleave', () => { hovered = false; start(); });
+    slider.addEventListener('focusin', () => { focused = true; stop(); });
+    slider.addEventListener('focusout', () => { focused = false; start(); });
 
     slider.addEventListener('keydown', (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') {
@@ -174,6 +199,7 @@ const sliderClass = `ew-hero-slider ew-hero-slider--height-${height}`;
       }
     });
 
+    slider.dataset.enhanced = 'true';
     start();
   };
 
@@ -222,12 +248,18 @@ const sliderClass = `ew-hero-slider ew-hero-slider--height-${height}`;
     inset: 0;
     margin: 0;
     opacity: 0;
-    transition: opacity 0.6s ease;
+    visibility: hidden;
+    transition: opacity 0.6s ease, visibility 0s;
     pointer-events: none;
   }
   .ew-hero-slider__slide[data-active='true'] {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
+  }
+  .ew-hero-slider:not([data-enhanced='true']) .ew-hero-slider__arrow,
+  .ew-hero-slider:not([data-enhanced='true']) .ew-hero-slider__dots {
+    display: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .ew-hero-slider__slide {

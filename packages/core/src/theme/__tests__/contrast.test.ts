@@ -91,6 +91,16 @@ describe('WCAG contrast of default theme tokens', () => {
     const ratio = contrastRatio(resolve('--ew-on-surface', scopes), resolve('--ew-surface', scopes));
     expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_NORMAL_TEXT);
   });
+
+  it.each(themes)('$name: --ew-muted on --ew-surface meets AA', ({ scopes }) => {
+    const ratio = contrastRatio(resolve('--ew-muted', scopes), resolve('--ew-surface', scopes));
+    expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_NORMAL_TEXT);
+  });
+
+  it.each(themes)('$name: --ew-muted on --ew-surface-muted meets AA', ({ scopes }) => {
+    const ratio = contrastRatio(resolve('--ew-muted', scopes), resolve('--ew-surface-muted', scopes));
+    expect(ratio).toBeGreaterThanOrEqual(WCAG_AA_NORMAL_TEXT);
+  });
 });
 
 describe('--ew-link token contract', () => {

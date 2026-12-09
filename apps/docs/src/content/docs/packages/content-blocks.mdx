@@ -107,11 +107,12 @@ Simple copyright footer with legal-link navigation.
 
 ### `ThemeToggle`
 
-Light / dark / system three-way toggle button. Reads and writes theme state via `@easy-web/theme-core`.
+Light / dark toggle button. With no saved choice, the first click switches from
+the current OS-resolved theme. Reads and writes theme state via `@easy-web/theme-core`.
 
 **Import:** `import ThemeToggle from '@easy-web/content-blocks/components/ThemeToggle'`
 
-No props. Renders a trio of buttons; the active state is reflected via `data-theme` on `<html>`.
+No props. Renders one button; the selected theme is reflected via `data-theme` on `<html>`.
 
 ### `LanguageSwitch`
 

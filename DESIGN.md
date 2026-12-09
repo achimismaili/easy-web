@@ -36,7 +36,7 @@ Light values are declared in `:root`. Dark values apply under `[data-theme="dark
 | Surface | `--ew-surface` | #ffffff | #111827 | page background, cards, header, controls |
 | Surface muted | `--ew-surface-muted` | #f3f4f6 | #1f2937 | hero, muted CTA, contact band, footer, notices, code, table head, hover washes |
 | Text | `--ew-on-surface` | #111827 | #f9fafb | body text and headings |
-| Muted text | `--ew-muted` | #6b7280 | #9ca3af | descriptions, captions, nav links at rest, footer text |
+| Muted text | `--ew-muted` | #4b5563 | #9ca3af | descriptions, captions, nav links at rest, footer text |
 | Border | `--ew-border` | #d1d5db | #374151 | every hairline: cards, header, footer, banners, controls |
 | Primary | `--ew-primary` | #2563eb | #60a5fa | CTA fill, links through `--ew-link`, focus ring, link-card hover edge, blockquote rule |
 | On primary | `--ew-on-primary` | #ffffff | #08111f | text on a primary fill |
@@ -322,8 +322,8 @@ Computed with the WCAG 2.1 relative-luminance formula, the same one `contrast.te
 | :--- | :--- | :--- |
 | `--ew-on-surface` on `--ew-surface` | 17.74:1 | 16.98:1 |
 | `--ew-on-surface` on `--ew-surface-muted` | 16.12:1 | 14.05:1 |
-| `--ew-muted` on `--ew-surface` | 4.83:1 | 6.99:1 |
-| `--ew-muted` on `--ew-surface-muted` | 4.39:1 * | 5.78:1 |
+| `--ew-muted` on `--ew-surface` | 7.56:1 | 6.99:1 |
+| `--ew-muted` on `--ew-surface-muted` | 6.87:1 | 5.78:1 |
 | `--ew-link` (primary) on `--ew-surface` | 5.17:1 | 6.98:1 |
 | `--ew-link` (primary) on `--ew-surface-muted` | 4.70:1 | 5.77:1 |
 | `--ew-on-primary` on `--ew-primary` | 5.17:1 | 7.44:1 |
@@ -344,7 +344,6 @@ Each finding is awaiting an owner decision. Core changes reach every site instan
 
 | ID | Finding | Location | Affected users | Suggested fix |
 | :--- | :--- | :--- | :--- | :--- |
-| F1 | Muted text on a muted surface is 4.39:1 in the light theme, under 4.5:1. The dark theme passes (5.78:1). | `--ew-muted` and `--ew-surface-muted` in `tokens.css`; selectors `.ew-footer__copyright`, `.ew-footer__link`, `.ew-hero__subtitle`, `.ew-contact__body`, `.ew-language-notice__text` | low-vision users in the light theme | Use an existing darker step for text on muted surfaces (`--ew-neutral-600` is 6.87:1 on `--ew-surface-muted`); extend `contrast.test.ts` to cover `--ew-muted` |
 | F2 | Showcase palettes below AA. Sunset (light): primary on surface 3.61:1, white on primary 3.79:1, so links, `Hero` and CTA buttons fall short. Forest (light): core muted on its surface 4.45:1. Ocean (4.51:1) and Earth (4.60:1) pass narrowly. | `apps/showcase/src/styles/themes/sunset.css` (`--ew-primary` line 5, `--ew-on-primary` line 7) and `forest.css` (`--ew-surface` line 9) | low-vision users on the Sunset and Forest theme pages | Override `--ew-link` as the token file advises, choose a primary whose on-primary pair reaches 4.5:1 |
 | F3 | Core defaults are the only palette the contrast test covers; instance and theme overrides are unchecked. | `contrast.test.ts` | every instance | Run the same pair check in the showcase against each theme |
 | F4 | Link-card hover is a coloured border on a rounded surface, not a wash. | `.ew-card--link:hover` in `Card.astro`; `.ew-blog-card:hover` in `BlogPostCard.astro` | sighted users who rely on hover affordance; low salience (1px edge) | Replace with a `--ew-surface-muted` wash and keep the focus ring |
