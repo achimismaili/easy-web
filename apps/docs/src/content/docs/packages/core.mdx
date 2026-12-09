@@ -439,6 +439,75 @@ schema validation versus type checks, and
 [publish rules](../../guides/content-types/#publish-rules) for filtering every
 public output rather than just listings.
 
+### Product structured data profiles
+
+`jsonLd.product(product, context, { type: 'Motorcycle' })` remains **generic
+Schema.org** markup. An explicit `profile: 'schema-org'` is equivalent to omitting
+the profile. Neither form adds offers or ratings. The `Product` content contract
+is unchanged; product cards and rental inventories do not need commercial data.
+
+Generic Schema.org validity is not Google Product snippet eligibility. Google
+can detect a Product subtype such as `Motorcycle` and report missing `offers`,
+`review`, or `aggregateRating`, even when the generic markup is valid. Choosing
+`schema-org` is an easy-web API choice, not a Google opt-out flag; it does not
+hide markup from Google's Product reports.
+
+For a single-product page with genuine supporting data, explicitly opt in:
+
+```ts
+import {
+  jsonLd,
+  type JsonLdProductReview,
+  type Product,
+} from '@easy-web/core/contracts';
+
+declare const product: Product;
+declare const publishedProductReview: JsonLdProductReview;
+
+const structuredData = jsonLd.product(product, {
+  url: '/products/example/',
+  siteUrl: 'https://example.com',
+}, {
+  type: 'Product',
+  profile: 'google-product-snippet',
+  review: publishedProductReview,
+});
+```
+
+The snippet profile requires `type: 'Product'`, a nonblank product title, and at
+least one of the following options. Data uses the JSON-LD shapes below:
+
+| Option | Supported shape |
+| :--- | :--- |
+| `offers` | One `{ '@type': 'Offer', price: number, priceCurrency?: string }`; price must be finite and nonnegative; optional currency must pass the shared ISO 4217 validator |
+| `review` | One `{ '@type': 'Review', author: { '@type': 'Person' \| 'Organization', name: string }, reviewRating: { '@type': 'Rating', ratingValue: number, bestRating?: number, worstRating?: number }, reviewBody?: string }`; author name must be nonblank and shorter than 100 characters, and supplied body must not be blank |
+| `aggregateRating` | One `{ '@type': 'AggregateRating', ratingValue: number, ratingCount?: number, reviewCount?: number, bestRating?: number, worstRating?: number }`; at least one positive integer count is required |
+
+Ratings must be finite and within their scale (Google's defaults are 1–5); a
+custom scale must have `worstRating < bestRating`. All supplied branches are
+validated, even if another branch is valid. Missing or invalid input throws a
+Zod validation error with field paths, so bad markup fails explicitly rather than
+silently falling back to generic markup. No price, currency, author, count, or
+rating is inferred. This deliberately small profile supports single offers and
+reviews, not arrays, `AggregateOffer`, merchant listings, or arbitrary nested
+properties; unsupported nested fields fail rather than being silently dropped.
+Public option and evidence types are exported from `@easy-web/core/contracts`.
+
+Only supply truthful, current data visible on the page. A daily rental rate is
+not a product sale offer: do not copy it into `offers` merely to clear Search
+Console errors. If a rental page has no qualifying product review/rating or sale
+offer, retain generic markup knowingly or omit Product markup at the site level;
+do not fabricate an offer, a free price, or ratings. This helper cannot verify
+real-world truth, page suitability, or Google's content policies.
+
+Passing validation checks this supported data shape, **not eligibility or a
+guarantee of rich results**. Follow Google's
+[Product snippet requirements](https://developers.google.com/search/docs/appearance/structured-data/product-snippet)
+and [review guidelines](https://developers.google.com/search/docs/appearance/structured-data/review-snippet),
+then test the rendered pilot page with Google's Rich Results Test and URL
+Inspection before publishing or rolling out to customer sites. An offers-only
+snippet can still receive recommended-property warnings for missing ratings.
+
 ## Labels
 
 Components never hardcode user-facing strings. Every component with built-in text takes `lang` (default `'en'`, unknown languages fall back to English) and `labels` (per-key overrides). Pass `lang="de"` to a header and its theme toggle and language switch follow.
