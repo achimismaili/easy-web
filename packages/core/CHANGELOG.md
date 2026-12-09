@@ -1,5 +1,11 @@
 # @easy-web/core
 
+## 1.18.2
+
+### Patch Changes
+
+- 4eb4b46: Keep inactive hero-slider slides out of keyboard navigation, resolve the current system theme before toggling, and raise default muted-text contrast on muted surfaces.
+
 ## 1.18.1
 
 ### Patch Changes
